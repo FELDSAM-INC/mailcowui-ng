@@ -9,7 +9,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { Role, SyncJobCapabilities, SyncJobEncryption } from '@/api'
+import type { Role, SyncJob, SyncJobCapabilities, SyncJobEncryption } from '@/api'
 import { useFormat } from '@/i18n/format'
 import FormField from '@/shared/components/FormField.vue'
 
@@ -37,6 +37,7 @@ const props = withDefaults(
     caps: SyncJobCapabilities
     role: Role
     customParamsAllowed: boolean
+    storedSource?: Pick<SyncJob, 'sourceId' | 'sourceName'>
     passwordSet?: boolean
     passwordRequired?: boolean
     errorsFor: (path: string) => readonly string[]
@@ -121,6 +122,7 @@ const required = (field: string) =>
       :id="id('sourceId')"
       v-model="values"
       :editing="mode === 'edit'"
+      :stored-source="storedSource"
       :errors="errorsFor('sourceId')"
     />
     <FormField

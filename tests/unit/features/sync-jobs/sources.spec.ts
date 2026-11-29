@@ -93,7 +93,7 @@ describe('Sync sources', () => {
         HttpResponse.json({ data: { ...fixture(), authMechanism: 'xoauth2' } }),
       ),
     )
-    const form = ref(initialCreateValues(syncJobCapabilities(), {}))
+    const form = ref(initialCreateValues(syncJobCapabilities(), { mailbox: 'anna@example.org' }))
     form.value.remotePassword = 'DO_NOT_REUSE'
     const router = createTestRouter()
     await router.push('/sync-jobs/new')
@@ -145,7 +145,7 @@ describe('Sync sources', () => {
         id: 'source-picker',
         editing: false,
         errors: [],
-        modelValue: initialCreateValues(syncJobCapabilities(), {}),
+        modelValue: initialCreateValues(syncJobCapabilities(), { mailbox: 'anna@example.org' }),
       },
       global: { plugins: [router] },
     })
@@ -154,11 +154,76 @@ describe('Sync sources', () => {
       .props('sources')[0]!
       .fetchPage({ q: 'External', offset: 0, limit: 25 })
     expect(reads[0]?.searchParams.get('q')).toBe('External')
+    expect(reads[0]?.searchParams.get('mailbox')).toBe('anna@example.org')
     expect(result.items[0]).toMatchObject({ name: '1', nameUnicode: 'External IMAP', relay: true })
     const disabledReason = picker.props('disabledReason')
     const option = result.items[0]
     if (!disabledReason || !option) throw new Error('Source picker must expose its inactive option')
     expect(disabledReason(option)).toBeTruthy()
+  })
+  it('shows the job’s source name immediately and refreshes the label after the detail loads', async () => {
+    useScenario('sync-jobs-admin')
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    server.use(
+      http.get('*/api/v2/sync-sources/1', async () => {
+        await pending
+        return HttpResponse.json({ data: fixture() })
+      }),
+    )
+    const modelValue = toFormValues({
+      ...syncJobView(mockSyncJob({ id: 9, mailbox: 'anna@example.org' })),
+      sourceId: 1,
+      sourceName: 'Saved IMAP name',
+    })
+    wrapper = mountWithApp(SourcePicker, {
+      props: {
+        id: 'source-picker',
+        editing: true,
+        errors: [],
+        modelValue,
+        storedSource: { sourceId: 1, sourceName: 'Saved IMAP name' },
+      },
+    })
+    const input = wrapper.get<HTMLInputElement>('input[role="combobox"]')
+    expect(input.element.value).toBe('Saved IMAP name')
+    finish()
+    await vi.waitFor(() => expect(input.element.value).toBe('External IMAP'))
+  })
+
+  it('waits for a destination and drops a selected connection when changing mailbox', async () => {
+    useScenario('sync-jobs-admin')
+    const source = fixture()
+    server.use(http.get('*/api/v2/sync-sources/1', () => HttpResponse.json({ data: source })))
+    const form = ref(initialCreateValues(syncJobCapabilities(), {}))
+    wrapper = mountWithApp(
+      defineComponent({
+        setup: () => () =>
+          h(SourcePicker, {
+            id: 'source-picker',
+            editing: false,
+            errors: [],
+            modelValue: form.value,
+          }),
+      }),
+    )
+    expect(wrapper.get('input').element.disabled).toBe(true)
+    form.value.mailbox = 'anna@example.org'
+    await flushPromises()
+    const annaKey = wrapper.getComponent(DomainPicker).props('sources')[0]!.queryKey('')
+    wrapper.getComponent(DomainPicker).vm.$emit('update:modelValue', '1')
+    await vi.waitFor(() => expect(form.value.remoteHost).toBe(source.remoteHost))
+    form.value.remotePassword = 'previous credential'
+    form.value.mailbox = 'bob@example.org'
+    await flushPromises()
+    expect(wrapper.getComponent(DomainPicker).props('sources')[0]!.queryKey('')).not.toEqual(
+      annaKey,
+    )
+    expect(form.value.sourceId).toBeUndefined()
+    expect(form.value.remotePassword).toBe('')
+    expect(form.value.remoteHost).toBe('')
   })
   it('saves only changed values with the source version', async () => {
     const data = fixture(),

@@ -148,6 +148,7 @@
     "connecting": "Connecting account…",
     "connected": "Account connected. You can close this tab and refresh the account list.",
     "cancelled": "The connection was cancelled or the callback is incomplete. Start again from the source.",
+    "selectMailboxFirst": "Choose the destination mailbox first.",
     "chooseHelp": "Choose the reusable connection for this job.",
     "optionalSource": "Choose a saved source, or enter a server below to create a private connection.",
     "inactive": "This source is inactive.",

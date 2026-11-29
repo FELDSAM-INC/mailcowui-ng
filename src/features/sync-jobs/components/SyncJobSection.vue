@@ -108,6 +108,7 @@ const ready = computed(() => !!props.caps)
           :caps="caps"
           :role="role"
           :custom-params-allowed="section.customParamsAllowed.value"
+          :stored-source="job"
           :password-set="job.remotePasswordSet"
           :password-required="section.passwordRequired.value"
           :errors-for="section.errorsFor"

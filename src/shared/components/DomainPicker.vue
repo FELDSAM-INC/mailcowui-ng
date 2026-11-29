@@ -152,10 +152,13 @@ const selected = computed<string[]>(() =>
 const readable = (name: string) => known.value[name] ?? props.labels[name] ?? name
 const chosen = computed(() => (mobileDialog.value && open.value ? draft.value : selected.value))
 const chipId = (name: string) => `${props.id}-chip-${encodeURIComponent(name)}`
-const text = ref(props.multiple ? '' : selected.value[0] ? readable(selected.value[0]) : '')
+const selectedText = computed(() =>
+  !props.multiple && selected.value[0] ? readable(selected.value[0]) : '',
+)
+const text = ref(selectedText.value)
 
-watch(selected, (names) => {
-  if (!props.multiple && !open.value) text.value = names[0] ? readable(names[0]) : ''
+watch(selectedText, (label) => {
+  if (!open.value) text.value = label
 })
 watch(open, (value) => {
   if (!mobileDialog.value) return
@@ -305,7 +308,7 @@ function remove(name: string) {
 }
 
 function revert() {
-  text.value = props.multiple ? '' : selected.value[0] ? readable(selected.value[0]) : ''
+  text.value = selectedText.value
 }
 
 function move(step: number) {

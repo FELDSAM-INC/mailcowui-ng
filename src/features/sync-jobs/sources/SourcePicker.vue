@@ -4,12 +4,18 @@ import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useIdentityQuery } from '@/app/session/queries'
 import DomainPicker, { type DomainPickerSource } from '@/shared/components/DomainPicker.vue'
+import FormField from '@/shared/components/FormField.vue'
 import ProblemMessage from '@/shared/components/ProblemMessage.vue'
-import { problemOf } from '@/api'
+import { problemOf, type SyncJob } from '@/api'
 import { sourceKey, fetchSources, sourceOptions } from './api'
 import type { SyncJobFormValues } from '../form-model'
 import SourceConnections from './SourceConnections.vue'
-const props = defineProps<{ id: string; editing: boolean; errors: readonly string[] }>()
+const props = defineProps<{
+  id: string
+  editing: boolean
+  storedSource?: Pick<SyncJob, 'sourceId' | 'sourceName'>
+  errors: readonly string[]
+}>()
 const values = defineModel<SyncJobFormValues>({ required: true })
 const { t } = useI18n(),
   identity = useIdentityQuery()
@@ -24,25 +30,44 @@ const query = useQuery(
     enabled: !!values.value.sourceId,
   })),
 )
-const sources: DomainPickerSource = {
-  id: 'sync-sources',
-  queryKey: (q) => [...sourceKey, 'picker', q],
-  async fetchPage(params) {
-    const result = await fetchSources(params)
-    return {
-      total: result.meta.total,
-      items: result.data.map((s) => ({
-        name: String(s.id),
-        nameUnicode: s.name,
-        detail: `${s.remoteHost}:${s.remotePort} · ${s.authMechanism.toUpperCase()}`,
-        relay: !s.active,
-      })),
-    }
-  },
-}
-const labels = computed(() =>
-  query.data.value ? { [String(query.data.value.id)]: query.data.value.name } : {},
-)
+const sources = computed<DomainPickerSource[]>(() => {
+  const mailbox = owner.value
+  return [
+    {
+      id: 'sync-sources',
+      queryKey: (q) => [...sourceKey, 'picker', mailbox, q],
+      async fetchPage(params) {
+        const result = await fetchSources({ ...params, mailbox })
+        return {
+          total: result.meta.total,
+          items: result.data.map((s) => ({
+            name: String(s.id),
+            nameUnicode: s.name,
+            detail: `${s.remoteHost}:${s.remotePort} · ${s.authMechanism.toUpperCase()}`,
+            relay: !s.active,
+          })),
+        }
+      },
+    },
+  ]
+})
+const labels = computed(() => {
+  const id = values.value.sourceId
+  if (!id) return {}
+  const name =
+    query.data.value?.id === id
+      ? query.data.value.name
+      : props.storedSource?.sourceId === id
+        ? props.storedSource.sourceName
+        : ''
+  return { [String(id)]: name ?? '' }
+})
+watch(owner, () => {
+  if (props.editing || !values.value.sourceId) return
+  choose(null)
+  values.value.remoteHost = ''
+  values.value.remoteUser = ''
+})
 watch(
   () => query.data.value,
   (source) => {
@@ -56,18 +81,32 @@ watch(
 )
 function choose(value: string | string[] | null) {
   if (typeof value !== 'string' && props.editing) return
-  values.value.sourceId = typeof value === 'string' ? Number(value) : undefined
+  const id = typeof value === 'string' ? Number(value) : undefined
+  if (id === values.value.sourceId) return
+  values.value.sourceId = id
   values.value.sourceOAuth = false
   values.value.remotePassword = ''
 }
 </script>
 <template>
   <div class="space-y-3">
+    <FormField v-if="!owner" :id="id" :label="t('syncSources.fields.sourceId')">
+      <template #default="control">
+        <input
+          v-bind="control"
+          class="form-control"
+          disabled
+          :placeholder="t('syncSources.selectMailboxFirst')"
+        />
+      </template>
+    </FormField>
     <DomainPicker
+      v-else
       :id="id"
+      :key="owner"
       :label="t('syncSources.fields.sourceId')"
       :model-value="values.sourceId ? String(values.sourceId) : null"
-      :sources="[sources]"
+      :sources="sources"
       :labels="labels"
       :errors="errors"
       :description="editing ? t('syncSources.chooseHelp') : t('syncSources.optionalSource')"

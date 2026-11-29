@@ -147,12 +147,14 @@ const items = computed(() =>
         <fieldset
           v-if="form"
           :disabled="version.pending.value"
-          class="grid min-w-0 gap-4 md:grid-cols-2"
+          class="grid min-w-0 gap-4 md:grid-cols-2 md:gap-y-1.5"
         >
           <FormField
             v-for="field in ['maxParallel', 'maxBytesPerSecond'] as const"
             :id="`queue-${field}`"
             :key="field"
+            class="md:row-span-4 md:grid md:grid-rows-subgrid"
+            description-after
             :label="
               lt(
                 field === 'maxParallel'

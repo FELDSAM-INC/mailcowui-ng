@@ -16,6 +16,45 @@ async function openEdit(page: Page, id = 2) {
 }
 
 test.describe('editing a sync job', () => {
+  test('shows the saved source by name and searches within the job mailbox', async ({
+    page,
+    mockApi,
+  }) => {
+    await mockApi.use('sync-jobs-admin', { syncJobs: { capabilities: { sources: true } } })
+    await page.route('**/api/v2/sync-jobs/2', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      Object.assign(json.data, { sourceId: 45, sourceName: 'Mailbox archive' })
+      await route.fulfill({ response, json })
+    })
+    const source = {
+      id: 45,
+      name: 'Mailbox archive',
+      remoteHost: 'mail.previous.example',
+      remotePort: 993,
+      encryption: 'ssl',
+      authMechanism: 'plain',
+      active: true,
+    }
+    await page.route('**/api/v2/sync-sources/45', (route) =>
+      route.fulfill({ json: { data: source } }),
+    )
+    await page.route('**/api/v2/sync-sources?*', (route) =>
+      route.fulfill({
+        json: { data: [source], meta: { total: 1, offset: 0, limit: 25 } },
+      }),
+    )
+    await openEdit(page)
+    const input = page.getByRole('combobox', { name: 'Sync source' })
+    await expect(input).toHaveValue('Mailbox archive')
+    const request = page.waitForRequest(
+      (req) => new URL(req.url()).pathname === '/api/v2/sync-sources',
+    )
+    await input.click()
+    expect(new URL((await request).url()).searchParams.get('mailbox')).toBe('alice@example.org')
+    await expect(page.getByRole('option', { name: /Mailbox archive/ })).toBeVisible()
+  })
+
   test('US3-AS1 FR-030 the form shows the stored values and an empty password with its hint', async ({
     page,
     mockApi,

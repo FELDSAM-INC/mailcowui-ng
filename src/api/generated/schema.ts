@@ -36398,6 +36398,13 @@ export interface operations {
             query?: {
                 /** @description Page size. */
                 limit?: components["parameters"]["Limit"];
+                /**
+                 * @description Limit the list to sources available to the destination mailbox through ownership,
+                 *     global sharing, its domain or explicit mailbox selection. A manager may also
+                 *     select their own private source with no assigned mailboxes. The mailbox must
+                 *     be in the caller's scope. Omit this filter for the source management list.
+                 */
+                mailbox?: string;
                 /** @description Number of items to skip. */
                 offset?: components["parameters"]["Offset"];
                 /** @description Sort direction. Each list documents its default. */

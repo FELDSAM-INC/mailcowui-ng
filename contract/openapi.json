@@ -1099,6 +1099,16 @@
           },
           {
             "in": "query",
+            "name": "mailbox",
+            "description": "Limit the list to sources available to the destination mailbox through ownership,\nglobal sharing, its domain or explicit mailbox selection. A manager may also\nselect their own private source with no assigned mailboxes. The mailbox must\nbe in the caller's scope. Omit this filter for the source management list.\n",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "schema": {
               "type": "string",

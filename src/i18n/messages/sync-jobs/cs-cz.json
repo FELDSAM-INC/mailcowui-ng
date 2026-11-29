@@ -148,6 +148,7 @@
     "connecting": "Připojování účtu…",
     "connected": "Účet je připojen. Tuto kartu můžete zavřít a obnovit seznam účtů.",
     "cancelled": "Připojení bylo zrušeno nebo chybí návratové údaje. Začněte znovu u zdroje.",
+    "selectMailboxFirst": "Nejprve vyberte cílovou schránku.",
     "chooseHelp": "Vyberte opakovaně použitelné připojení pro tuto úlohu.",
     "optionalSource": "Vyberte uložený zdroj nebo níže zadejte server a vytvořte soukromé připojení.",
     "inactive": "Tento zdroj je neaktivní.",

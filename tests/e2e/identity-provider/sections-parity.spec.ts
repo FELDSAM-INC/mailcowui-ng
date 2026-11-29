@@ -127,6 +127,18 @@ test('global sync limits use KB/s per process and are linked from Options', asyn
   ).toBeVisible()
   await page.getByRole('button', { name: 'Edit Sync-job settings' }).click()
   await expect(page.locator('#queue-maxBytesPerSecond')).toHaveValue('1024')
+  const parallel = await page.locator('#queue-maxParallel').boundingBox()
+  const bandwidth = await page.locator('#queue-maxBytesPerSecond').boundingBox()
+  const bandwidthHelp = await page.locator('#queue-maxBytesPerSecond-description').boundingBox()
+  if (!parallel || !bandwidth || !bandwidthHelp)
+    throw new Error('Expected both queue fields and help')
+  expect(bandwidthHelp.y).toBeGreaterThanOrEqual(bandwidth.y + bandwidth.height)
+  if (await page.evaluate(() => matchMedia('(min-width: 768px)').matches)) {
+    expect(bandwidth.y).toBe(parallel.y)
+    expect(bandwidth.x).toBeGreaterThan(parallel.x)
+  } else {
+    expect(bandwidth.y).toBeGreaterThan(parallel.y + parallel.height)
+  }
   await page.locator('#queue-maxParallel').fill('8')
   await page.locator('#queue-maxBytesPerSecond').fill('64')
   await page.getByRole('button', { name: 'Save', exact: true }).click()

@@ -26,7 +26,7 @@ it('US3-AS4 names the account and shows relative and absolute expiry above the p
     path: '/reset-password',
     query: {},
     hash: '#token=3F9A1C-0B7E22-9D4F10-A6C3E8-51B2D7',
-  } as never)
+  })
   const wrapper = mountWithApp(PasswordResetPage, { global: { plugins: [router] } })
   await vi.waitFor(() => expect(wrapper.find('[data-reset-password]').exists()).toBe(true))
   expect(wrapper.get('[data-reset-account]').text()).toContain('carl@example.org')

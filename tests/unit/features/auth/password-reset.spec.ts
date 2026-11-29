@@ -38,7 +38,7 @@ async function context() {
 }
 
 function hold(token: string) {
-  captureResetToken({ path: '/reset-password', query: { token }, hash: '' } as never)
+  captureResetToken({ path: '/reset-password', query: { token }, hash: '' })
 }
 
 describe('captureResetToken', () => {
@@ -76,7 +76,7 @@ describe('captureResetToken', () => {
       path: '/reset-password',
       query: { token: 'abc' },
       hash: '',
-    } as never)
+    })
     expect(fromQuery).toEqual({
       path: '/reset-password',
       query: {},
@@ -86,9 +86,9 @@ describe('captureResetToken', () => {
     })
     expect(takeResetToken()).toBe('abc')
     expect(takeResetToken()).toBeNull()
-    captureResetToken({ path: '/reset-password', query: {}, hash: '#token=xyz' } as never)
+    captureResetToken({ path: '/reset-password', query: {}, hash: '#token=xyz' })
     expect(takeResetToken()).toBe('xyz')
-    expect(captureResetToken({ path: '/reset-password', query: {}, hash: '' } as never)).toBe(true)
+    expect(captureResetToken({ path: '/reset-password', query: {}, hash: '' })).toBe(true)
   })
 })
 

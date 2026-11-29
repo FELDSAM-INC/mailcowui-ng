@@ -19,10 +19,10 @@ const currentLanguage = computed(() =>
   <DropdownMenu v-if="prefs.showLanguageChoice">
     <DropdownMenuTrigger
       data-language-select
-      :aria-label="t('preferences.language')"
       :title="currentLanguage?.name"
       class="inline-flex min-h-11 max-w-60 min-w-0 items-center gap-2 rounded-full border border-gray-200 px-3 text-sm font-medium text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
     >
+      <span class="sr-only">{{ t('preferences.language') }}</span>
       <span aria-hidden="true" class="shrink-0 text-lg">{{ localeFlag(prefs.locale) }}</span>
       <span class="truncate">{{ currentLanguage?.name ?? prefs.locale }}</span>
       <ChevronDownIcon class="size-4 shrink-0" />

@@ -21,7 +21,8 @@ describe('LanguageSelect', () => {
       'en-gb',
     )
     const wrapper = mountWithApp(LanguageSelect, { attachTo: document.body })
-    const trigger = wrapper.get('button[aria-label="Language"]')
+    const trigger = wrapper.get('button[data-language-select]')
+    expect(trigger.get('.sr-only').text()).toBe('Language')
     expect(trigger.text()).toContain('English')
     expect(trigger.text()).toContain('🇬🇧')
     await trigger.trigger('keydown', { key: 'Enter' })

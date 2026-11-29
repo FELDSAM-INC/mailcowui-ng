@@ -3,7 +3,7 @@
 import './styles/main.css'
 
 import { captureSyncSourceReturn } from '@/features/sync-jobs'
-import { captureSingleSignOnReturn } from '@/features/auth'
+import { captureInitialResetToken, captureSingleSignOnReturn } from '@/features/auth'
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
@@ -22,12 +22,14 @@ import { createAppChannel } from './shared/platform/broadcast'
 import { normalizeAppLocation } from './shared/platform/app-base'
 
 async function start() {
+  const router = createAppRouter()
+  captureInitialResetToken(router)
+
   const app = createApp(App)
   app.use(createPinia())
   app.use(VueQueryPlugin, { queryClient })
   app.use(i18n)
 
-  const router = createAppRouter()
   installGuards(router, { queryClient, ready: whenBootstrapped })
   installFocusManagement(router)
   installSession({ queryClient, router, channel: createAppChannel() })

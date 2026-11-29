@@ -26,6 +26,23 @@ test('reset tokens never enter resource or bootstrap Referer headers', async ({
   }
 })
 
+test('a reset link is scrubbed while the API is unavailable and survives a startup retry', async ({
+  page,
+  mockApi,
+}) => {
+  await mockApi.use('account-password-reset')
+  const csrf = '**/api/v2/csrf-token'
+  await page.route(csrf, (route) => route.fulfill({ status: 503 }))
+  await page.goto(`reset-password?token=${PLAIN}`)
+  await expect(page).toHaveURL(/\/ng\/reset-password$/)
+  expect(JSON.stringify(await page.evaluate(() => history.state))).not.toContain(PLAIN)
+  const retry = page.getByRole('button', { name: /retry|try again/i })
+  await expect(retry).toBeVisible()
+  await page.unroute(csrf)
+  await retry.click()
+  await expect(page.locator('[data-reset-password]')).toBeVisible()
+})
+
 test('Edge FR-038 malformed reset links are cleared and show the invalid state', async ({
   page,
   mockApi,

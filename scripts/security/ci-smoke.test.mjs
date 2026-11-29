@@ -10,14 +10,12 @@ const condition = smoke.match(/^    if: >-\n((?:      .*\n)+)/m)?.[1].trim()
 assert.ok(condition, 'The smoke job must have an explicit event/ref condition')
 
 // This is the checked-in workflow expression, evaluated with synthetic GitHub contexts only.
-function enabled(event, ref, flag = 'true', imageResult = 'success', publishResult = 'skipped') {
+function enabled(event, ref, flag = 'true') {
   return runInNewContext(
     `(${condition})`,
     {
       github: { event_name: event, ref },
       vars: { SMOKE_ENABLED: flag },
-      cancelled: () => false,
-      needs: { image: { result: imageResult }, 'image-publish': { result: publishResult } },
       startsWith: (value, prefix) => value.startsWith(prefix),
     },
     { timeout: 100 },
@@ -53,10 +51,7 @@ test('public companion checkout does not receive a dedicated secret or persist c
   }
 })
 
-test('smoke accepts either successful image job and refuses failed or cancelled builds', () => {
-  assert.equal(enabled('push', 'refs/heads/main', 'true', 'skipped', 'success'), true)
-  for (const result of ['failure', 'cancelled', 'skipped']) {
-    assert.equal(enabled('push', 'refs/heads/main', 'true', 'skipped', result), false)
-    assert.equal(enabled('schedule', 'refs/heads/main', 'true', result, 'skipped'), false)
-  }
+test('smoke requires successful read-only platform image checks', () => {
+  assert.match(smoke, /needs: image\n/)
+  assert.doesNotMatch(condition, /always\(\)|!cancelled\(\)/)
 })

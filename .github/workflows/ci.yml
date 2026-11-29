@@ -21,7 +21,6 @@ concurrency:
 env:
   PUBLISH_IMAGES: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
   NODE_VERSION: '24'
-  IMAGE_NAME: ghcr.io/feldsam-inc/mailcowui-ng
 
 jobs:
   security:
@@ -180,14 +179,12 @@ jobs:
 
   image:
     name: Production image (${{ matrix.arch }})
-    if: >-
-      !((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))
     needs: build
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
       contents: read
-    strategy: &image_strategy
+    strategy:
       fail-fast: false
       matrix:
         include:
@@ -195,7 +192,7 @@ jobs:
             runner: ubuntu-24.04
           - arch: arm64
             runner: ubuntu-24.04-arm
-    steps: &image_steps
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -216,45 +213,28 @@ jobs:
             type=match,pattern=v(.*),group=1
           labels: |
             org.opencontainers.image.licenses=GPL-3.0-only
-      - name: Log in to GHCR
-        if: env.PUBLISH_IMAGES == 'true'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build the native platform image once
-        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
           file: docker/Dockerfile
           target: prebuilt
           platforms: linux/${{ matrix.arch }}
-          push: ${{ env.PUBLISH_IMAGES == 'true' }}
-          load: ${{ env.PUBLISH_IMAGES != 'true' }}
-          tags: ${{ env.IMAGE_NAME }}:scan-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+          outputs: ${{ env.PUBLISH_IMAGES == 'true' && format('type=oci,dest={0}/image-{1}.tar', runner.temp, matrix.arch) || 'type=docker' }}
+          tags: mailcow-tested:local
           sbom: ${{ env.PUBLISH_IMAGES == 'true' }}
           provenance: ${{ env.PUBLISH_IMAGES == 'true' && 'mode=max' || 'false' }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=ui-production-linux-${{ matrix.arch }}
           cache-to: type=gha,scope=ui-production-linux-${{ matrix.arch }},mode=max
-      - name: Select the exact image to test
-        id: reference
+      - name: Load the native image from the release archive for testing
+        if: env.PUBLISH_IMAGES == 'true'
         env:
-          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
           IMAGE_ARCH: ${{ matrix.arch }}
-        run: |
-          if [ "$PUBLISH_IMAGES" = 'true' ]; then
-            [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
-            reference="$IMAGE_NAME@$IMAGE_DIGEST"
-          else
-            reference="$IMAGE_NAME:scan-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$IMAGE_ARCH"
-          fi
-          echo "image=$reference" >> "$GITHUB_OUTPUT"
+        run: skopeo copy "oci-archive:$RUNNER_TEMP/image-$IMAGE_ARCH.tar" docker-daemon:mailcow-tested:local
       - name: Scan the platform image
         env:
-          IMAGE_REFERENCE: ${{ steps.reference.outputs.image }}
+          IMAGE_REFERENCE: mailcow-tested:local
           IMAGE_ARCH: ${{ matrix.arch }}
         run: python3 scripts/security/check.py image --image "$IMAGE_REFERENCE" --platform "linux/$IMAGE_ARCH"
       - name: Retain image scan and SBOM
@@ -266,7 +246,7 @@ jobs:
           retention-days: 7
       - name: Check the container
         env:
-          IMAGE_REFERENCE: ${{ steps.reference.outputs.image }}
+          IMAGE_REFERENCE: mailcow-tested:local
         run: |
           docker run -d --name ng --read-only --tmpfs /tmp --tmpfs /var/cache/nginx \
             -p 127.0.0.1:8080:8080 "$IMAGE_REFERENCE"
@@ -303,40 +283,20 @@ jobs:
           docker exec ng sh -c '! find /usr/share/nginx/html -name "*.map" | grep -q .'
       - if: always()
         run: docker logs ng || true
-      - name: Record the verified platform digest
+      - name: Retain the tested OCI archive and its build attestations
         if: env.PUBLISH_IMAGES == 'true'
-        env:
-          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
-          IMAGE_ARCH: ${{ matrix.arch }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/digests"
-          printf '%s\n' "$IMAGE_DIGEST" > "$RUNNER_TEMP/digests/linux-$IMAGE_ARCH.txt"
-      - if: env.PUBLISH_IMAGES == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: image-digest-linux-${{ matrix.arch }}
-          path: ${{ runner.temp }}/digests/linux-${{ matrix.arch }}.txt
+          name: platform-image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/image-${{ matrix.arch }}.tar
+          if-no-files-found: error
+          compression-level: 0
           overwrite: true
           retention-days: 1
 
-  image-publish:
-    name: Production image publish (${{ matrix.arch }})
-    if: >-
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: build
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    strategy: *image_strategy
-    steps: *image_steps
-
   smoke:
-    needs: [image, image-publish]
+    needs: image
     if: >-
-      !cancelled() &&
-      (needs.image.result == 'success' || needs['image-publish'].result == 'success') &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
       (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || vars.SMOKE_ENABLED == 'true')
@@ -379,12 +339,22 @@ jobs:
 
   publish:
     name: Publish public image
-    needs: [quality, build, image-publish, security]
+    needs: [quality, build, e2e, image, security, smoke, lighthouse]
     if: >-
+      !cancelled() &&
+      needs.quality.result == 'success' && needs.build.result == 'success' &&
+      needs.e2e.result == 'success' && needs.image.result == 'success' && needs.security.result == 'success' &&
+      (needs.smoke.result == 'success' || needs.smoke.result == 'skipped') &&
+      (needs.lighthouse.result == 'success' || needs.lighthouse.result == 'skipped') &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    services:
+      registry:
+        image: registry:3@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+        ports:
+          - 127.0.0.1:5000:5000
     permissions:
       contents: read
       packages: write
@@ -408,47 +378,44 @@ jobs:
             type=match,pattern=v(.*),group=1
           labels: |
             org.opencontainers.image.licenses=GPL-3.0-only
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: platform-image-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Assemble the tested archives in the runner's loopback registry
+        id: assemble
+        run: |
+          repository=localhost:5000/mailcow/image
+          for arch in amd64 arm64; do
+            skopeo copy --all --preserve-digests --dest-tls-verify=false \
+              "oci-archive:$RUNNER_TEMP/images/image-$arch.tar" "docker://$repository:$arch"
+          done
+          docker buildx imagetools create --tag "$repository:combined" "$repository:amd64" "$repository:arm64"
+          digest="$(skopeo inspect --tls-verify=false --raw "docker://$repository:combined" | sha256sum | cut -d' ' -f1)"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          echo "reference=$repository@sha256:$digest" >> "$GITHUB_OUTPUT"
+          echo "digest=sha256:$digest" >> "$GITHUB_OUTPUT"
+      - name: Scan both architectures of the exact index before registry login
+        env:
+          IMAGE_REFERENCE: ${{ steps.assemble.outputs.reference }}
+        run: |
+          python3 scripts/security/check.py image --image "$IMAGE_REFERENCE" --platform linux/amd64
+          python3 scripts/security/check.py image --image "$IMAGE_REFERENCE" --platform linux/arm64
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: image-digest-linux-*
-          path: ${{ runner.temp }}/digests
-          merge-multiple: true
-      - name: Assemble the already tested platform images
-        id: publish
-        run: |
-          sources=()
-          for architecture in amd64 arm64; do
-            digest="$(cat "$RUNNER_TEMP/digests/linux-$architecture.txt")"
-            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-            sources+=("$IMAGE_NAME@$digest")
-          done
-          candidate="$IMAGE_NAME:scan-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          docker buildx imagetools create --tag "$candidate" "${sources[@]}"
-          digest="$(docker buildx imagetools inspect "$candidate" --format '{{json .Manifest}}' | jq -r '.digest')"
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-      - name: Scan both candidate architectures before promoting release tags
+      - name: Publish the verified index and attestations to GHCR
         env:
-          IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
-        run: |
-          python3 scripts/security/check.py image --image "ghcr.io/feldsam-inc/mailcowui-ng@$IMAGE_DIGEST" --platform linux/amd64
-          python3 scripts/security/check.py image --image "ghcr.io/feldsam-inc/mailcowui-ng@$IMAGE_DIGEST" --platform linux/arm64
-      - name: Promote verified image to public release tags
-        env:
-          IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
+          IMAGE_REFERENCE: ${{ steps.assemble.outputs.reference }}
           IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
         run: |
-          args=()
           while IFS= read -r tag; do
-            [ -z "$tag" ] || args+=(--tag "$tag")
+            skopeo copy --all --preserve-digests --src-tls-verify=false "docker://$IMAGE_REFERENCE" "docker://$tag"
           done <<< "$IMAGE_TAGS"
-          docker buildx imagetools create "${args[@]}" "ghcr.io/feldsam-inc/mailcowui-ng@$IMAGE_DIGEST"
       - name: Retain release scans and SBOMs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -458,7 +425,7 @@ jobs:
           retention-days: 14
       - name: Record published image
         env:
-          IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
+          IMAGE_DIGEST: ${{ steps.assemble.outputs.digest }}
           IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           {
@@ -469,7 +436,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Verify anonymous registry access
         env:
-          IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
+          IMAGE_DIGEST: ${{ steps.assemble.outputs.digest }}
         run: |
           anonymous_config="$(mktemp -d)"
           trap 'rm -rf "$anonymous_config"' EXIT

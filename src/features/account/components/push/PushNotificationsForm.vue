@@ -365,8 +365,7 @@ async function action(kind: 'verify' | 'remove') {
       <div class="text-sm text-gray-700 dark:text-gray-300">
         <LegacyText :k="labels.vars" />:
         <template v-for="(variable, index) in vars" :key="variable">
-          <code>{{ variable }}</code
-          ><span v-if="index < vars.length - 1">, </span>
+          <code>{{ variable }}</code><span v-if="index < vars.length - 1">, </span>
         </template>
       </div>
       <ErrorSummary :id="form.summaryId" :items="form.summary.value" />

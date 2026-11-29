@@ -274,8 +274,11 @@ const items = computed(() =>
           :class="buttonVariants({ variant: 'outline' })"
           @click="router.push({ name: 'legacy-api-keys' })"
         >
-          {{ lt('footer.cancel') }}</button
-        ><button type="submit" :class="buttonVariants({})" :disabled="pending">
+          {{ lt('footer.cancel') }}</button><button
+          type="submit"
+          :class="buttonVariants({})"
+          :disabled="pending"
+        >
           {{ t('legacyKeys.create') }}
         </button>
       </div>

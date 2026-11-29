@@ -92,8 +92,7 @@ async function remove(remoteUser: string) {
         :disabled="busy || !owner"
         @click="connect"
       >
-        {{ t('syncSources.connect') }}</button
-      ><button
+        {{ t('syncSources.connect') }}</button><button
         type="button"
         :class="buttonVariants({ variant: 'outline' })"
         :disabled="query.isFetching.value || !owner"
@@ -129,8 +128,7 @@ async function remove(remoteUser: string) {
             :class="buttonVariants({ variant: 'outline', size: 'sm' })"
             @click="emit('select', connection.remoteUser)"
           >
-            {{ t('syncSources.useAccount') }}</button
-          ><button
+            {{ t('syncSources.useAccount') }}</button><button
             type="button"
             :class="buttonVariants({ variant: 'outline', size: 'sm' })"
             :disabled="busy"

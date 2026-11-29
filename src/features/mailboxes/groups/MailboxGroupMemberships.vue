@@ -34,8 +34,7 @@ const query = useQuery(computed(() => membershipOptions(props.mailbox)))
           class="text-accent-text hover:underline"
           >{{ group.name }}</RouterLink
         >
-        <span v-else>{{ group.name }}</span
-        ><ActiveBadge :active="group.active" /><span
+        <span v-else>{{ group.name }}</span><ActiveBadge :active="group.active" /><span
           v-if="group.address"
           class="wrap-anywhere text-muted"
           >{{ group.address }}</span

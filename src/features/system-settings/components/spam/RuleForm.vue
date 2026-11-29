@@ -224,8 +224,7 @@ function insert(preset: Preset) {
             :class="buttonVariants({ variant: 'outline' })"
             @click="submit(true)"
           >
-            {{ lt('add.validate') }}</button
-          ><button type="submit" :class="buttonVariants({})">
+            {{ lt('add.validate') }}</button><button type="submit" :class="buttonVariants({})">
             {{ outdated ? t('sections.saveAgain') : lt(props.stored ? 'admin.save' : 'admin.add') }}
           </button>
         </div>

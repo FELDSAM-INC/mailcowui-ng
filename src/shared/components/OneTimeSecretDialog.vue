@@ -138,8 +138,7 @@ defineExpose({ requestClose })
           <p>{{ t('secrets.warning') }}</p>
         </div>
         <p v-if="username" class="text-sm wrap-anywhere">
-          <span class="font-medium">{{ lt('user.username') }}</span
-          >: {{ username }}
+          <span class="font-medium">{{ lt('user.username') }}</span>: {{ username }}
         </p>
         <div class="flex flex-col gap-1.5">
           <label :for="fieldId" class="text-sm font-medium text-gray-800 dark:text-gray-200">

@@ -69,8 +69,9 @@ onMounted(async () => {
             >{{ text(result) }}</RouterLink
           >
           <template v-else>
-            <span class="font-medium break-all">{{ result.entry.value }}</span
-            >{{ result.outcome === 'notProcessed' ? `: ${text(result)}` : '' }}
+            <span class="font-medium break-all">{{ result.entry.value }}</span>{{
+              result.outcome === 'notProcessed' ? `: ${text(result)}` : ''
+            }}
             <span v-if="result.outcome === 'refused'" class="block">{{ text(result) }}</span>
           </template>
         </span>

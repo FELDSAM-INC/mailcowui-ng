@@ -44,8 +44,7 @@ const showRequestId = computed(() => {
     <DangerIcon class="mt-0.5 size-5 shrink-0" />
     <div class="min-w-0 flex-1">
       <p class="break-words">
-        <span class="sr-only">{{ `${t('a11y.errorPrefix')} ` }}</span
-        >{{ message }}
+        <span class="sr-only">{{ `${t('a11y.errorPrefix')} ` }}</span>{{ message }}
       </p>
       <p v-if="showRequestId" class="mt-1 text-sm break-all">
         {{ t('common.requestId', { requestId: problem.requestId }) }}

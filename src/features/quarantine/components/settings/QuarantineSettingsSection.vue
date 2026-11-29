@@ -633,8 +633,7 @@ const templateErrors = computed(() => errorsFor('notificationTemplate'))
             class="text-sm text-red-700 dark:text-red-300"
           >
             <p v-for="(message, index) in templateErrors" :key="index" class="break-words">
-              <span class="sr-only">{{ `${t('a11y.errorPrefix')} ` }}</span
-              >{{ message }}
+              <span class="sr-only">{{ `${t('a11y.errorPrefix')} ` }}</span>{{ message }}
             </p>
           </div>
         </div>

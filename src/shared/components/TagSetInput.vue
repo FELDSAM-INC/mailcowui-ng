@@ -143,8 +143,7 @@ function remove(tag: string) {
               :key="errorIndex"
               class="text-sm break-words text-red-700 dark:text-red-300"
             >
-              <span class="sr-only">{{ `${t('a11y.errorPrefix')} ${tag}: ` }}</span
-              >{{ message }}
+              <span class="sr-only">{{ `${t('a11y.errorPrefix')} ${tag}: ` }}</span>{{ message }}
             </span>
           </li>
         </ul>

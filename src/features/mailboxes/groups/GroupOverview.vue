@@ -32,8 +32,7 @@ const { t } = useI18n()
     <div data-wide>
       <dt>{{ t('mailboxGroups.fields.members') }} ({{ group.members.length }})</dt>
       <dd class="flex flex-wrap gap-2">
-        <span v-if="!group.members.length">{{ t('domains.values.none') }}</span
-        ><Badge
+        <span v-if="!group.members.length">{{ t('domains.values.none') }}</span><Badge
           v-for="member in group.members"
           :key="member.mailbox"
           :color="member.source === 'idp' ? 'info' : 'gray'"
@@ -63,8 +62,7 @@ const { t } = useI18n()
     <ul class="space-y-3">
       <li v-for="grant in group[kind]" :key="grant.id" class="border-b border-line pb-3 text-sm">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="font-medium wrap-anywhere">{{ grant.owner }}</span
-          ><Badge
+          <span class="font-medium wrap-anywhere">{{ grant.owner }}</span><Badge
             :color="
               grant.state === 'applied' ? 'success' : grant.state === 'failed' ? 'error' : 'info'
             "

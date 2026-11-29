@@ -166,8 +166,7 @@ const fieldErrors = computed(() => props.state.problems.errorsFor('explicitPermi
           :key="index"
           class="text-sm break-words text-red-700 dark:text-red-300"
         >
-          <span class="sr-only">{{ `${t('a11y.errorPrefix')} ` }}</span
-          >{{ message }}
+          <span class="sr-only">{{ `${t('a11y.errorPrefix')} ` }}</span>{{ message }}
         </p>
       </li>
     </ul>

@@ -60,8 +60,7 @@ const control = computed(() => {
     </p>
     <div v-if="invalid" :id="errorId" class="text-sm text-red-700 dark:text-red-300">
       <p v-for="(message, index) in errors" :key="index" class="break-words">
-        <span class="sr-only">{{ `${t('a11y.errorPrefix')} ` }}</span
-        >{{ message }}
+        <span class="sr-only">{{ `${t('a11y.errorPrefix')} ` }}</span>{{ message }}
       </p>
     </div>
   </div>

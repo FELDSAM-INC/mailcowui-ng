@@ -70,8 +70,12 @@ async function save() {
           :disabled="pending"
           @click="router.push({ name: 'mailbox-groups' })"
         >
-          {{ lt('footer.cancel') }}</button
-        ><button type="submit" :class="buttonVariants({})" :disabled="pending" :aria-busy="pending">
+          {{ lt('footer.cancel') }}</button><button
+          type="submit"
+          :class="buttonVariants({})"
+          :disabled="pending"
+          :aria-busy="pending"
+        >
           {{ t('mailboxGroups.create') }}
         </button>
       </div>

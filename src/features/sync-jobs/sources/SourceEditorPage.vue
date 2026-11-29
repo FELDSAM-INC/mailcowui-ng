@@ -208,8 +208,11 @@ async function refresh() {
           :class="buttonVariants({ variant: 'outline' })"
           @click="router.push({ name: 'sync-sources' })"
         >
-          {{ lt('footer.cancel') }}</button
-        ><button type="submit" :class="buttonVariants({})" :disabled="busy">
+          {{ lt('footer.cancel') }}</button><button
+          type="submit"
+          :class="buttonVariants({})"
+          :disabled="busy"
+        >
           {{ t('syncSources.create') }}
         </button>
       </div>

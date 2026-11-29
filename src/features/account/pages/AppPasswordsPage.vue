@@ -222,8 +222,7 @@ const tableView = useDataColumns(
         :class="buttonVariants({ variant: 'outline' })"
         @click="toggleAll"
       >
-        {{ lt('mailbox.toggle_all') }}</button
-      ><button
+        {{ lt('mailbox.toggle_all') }}</button><button
         v-for="action in ['activate', 'deactivate', 'remove'] as const"
         :key="action"
         type="button"

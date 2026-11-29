@@ -194,8 +194,9 @@ function valueText(value: IdentitySyncSettings[keyof IdentitySyncSettings]) {
             <Badge
               v-if="typeof stored.settings[key] === 'boolean'"
               :color="stored.settings[key] ? 'success' : 'gray'"
-              >{{ valueText(stored.settings[key]) }}</Badge
-            ><template v-else>{{ valueText(stored.settings[key]) }}</template>
+              >{{ valueText(stored.settings[key]) }}</Badge><template v-else>{{
+              valueText(stored.settings[key])
+            }}</template>
           </dd>
         </div>
       </dl>

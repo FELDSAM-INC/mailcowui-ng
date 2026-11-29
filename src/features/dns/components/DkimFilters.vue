@@ -137,8 +137,7 @@ const SELECT =
       :disabled="activeCount === 0"
       @click="emit('clear')"
     >
-      {{ t('lists.chips.clearAll') }}</button
-    ><ActiveFilterChips
+      {{ t('lists.chips.clearAll') }}</button><ActiveFilterChips
       data-filter-chips
       class="md:col-span-2 xl:col-span-4"
       :chips="chips"

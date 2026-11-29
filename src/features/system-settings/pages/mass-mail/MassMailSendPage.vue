@@ -373,8 +373,7 @@ async function send() {
           :disabled="pending || sending"
           @click="step--"
         >
-          {{ t('systemSettings.massMail.back') }}</button
-        ><button
+          {{ t('systemSettings.massMail.back') }}</button><button
           v-if="step < 4"
           type="button"
           :class="buttonVariants({ variant: 'default' })"

@@ -24,8 +24,7 @@ const required = computed(() => formatNumber(props.required, locale.value as App
     <span
       class="font-medium tabular-nums"
       :class="below ? 'text-success-700 dark:text-success-300' : 'text-red-700 dark:text-red-300'"
-      >{{ `${value} / ${required}` }}</span
-    >{{ ' '
+      >{{ `${value} / ${required}` }}</span>{{ ' '
     }}<span class="text-xs text-gray-600 dark:text-gray-400">{{
       below ? t('operations.rspamd.below') : t('operations.rspamd.above')
     }}</span>

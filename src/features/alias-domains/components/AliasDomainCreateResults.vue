@@ -69,8 +69,9 @@ const LINK =
               >{{ result.data.aliasDomain.nameUnicode }}</RouterLink
             >
             <template v-else>
-              <span class="font-medium break-all">{{ result.entry.value }}</span
-              >{{ result.outcome === 'notProcessed' ? `: ${t('bulk.outcome.notProcessed')}` : '' }}
+              <span class="font-medium break-all">{{ result.entry.value }}</span>{{
+                result.outcome === 'notProcessed' ? `: ${t('bulk.outcome.notProcessed')}` : ''
+              }}
               <span v-if="result.outcome === 'refused'" class="block">{{ message(result) }}</span>
             </template>
           </span>

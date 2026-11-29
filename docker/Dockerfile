@@ -23,8 +23,15 @@ USER root
 # Explicit floors also invalidate an older cached upgrade layer when security fixes land.
 ARG LIBEXPAT_MIN_VERSION=2.10.0-r0
 ARG LIBXSLT_MIN_VERSION=1.1.43-r4
-RUN apk upgrade --no-cache \
-    && apk add --no-cache "libexpat>=${LIBEXPAT_MIN_VERSION}" "libxslt>=${LIBXSLT_MIN_VERSION}"
+ARG LIBXML2_MIN_VERSION=2.13.9-r5
+ARG NGINX_MIN_VERSION=1.30.7-r0
+# The upstream image pins these optional modules to its nginx patch version.
+# The static UI uses none of them. Keep its unprivileged nginx configuration.
+RUN apk del nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
+    && apk upgrade --no-cache \
+    && apk add --no-cache "libexpat>=${LIBEXPAT_MIN_VERSION}" "libxslt>=${LIBXSLT_MIN_VERSION}" \
+        "libxml2>=${LIBXML2_MIN_VERSION}" "nginx>=${NGINX_MIN_VERSION}" \
+    && nginx -v 2>&1 | grep -q 'nginx/1\.30\.'
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY docker/nginx/security-headers.conf /etc/nginx/security-headers.conf
 EXPOSE 8080

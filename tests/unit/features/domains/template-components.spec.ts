@@ -102,6 +102,7 @@ describe('TemplateTable', () => {
   it('moves the quotas and options into the details on narrower tables, and marks Default', async () => {
     installMatchMedia({ '(min-width: 1280px)': false, '(min-width: 1536px)': false })
     const wrapper = mountWithApp(TemplateTable, {
+      attachTo: document.body,
       ...withRouter(),
       props: {
         templates: [template({ id: 1, name: 'Default', isDefault: true })],
@@ -121,11 +122,13 @@ describe('TemplateTable', () => {
     expect(details.find('[data-column="domainQuota"]').text()).toContain('10 GiB')
     expect(details.find('[data-column="relayUnknownOnly"]').exists()).toBe(true)
     expect(details.text()).toContain('10 msgs / hour')
+    wrapper.unmount()
   })
 
   it('keeps selection first and expansion before actions in the final column', async () => {
     installMatchMedia({})
     const wrapper = mountWithApp(TemplateTable, {
+      attachTo: document.body,
       ...withRouter(),
       props: { templates: [template()], sort: 'name', order: 'asc', selectable: true },
       slots: { select: '<input type="checkbox" />', actions: '<button data-action>Edit</button>' },
@@ -141,6 +144,7 @@ describe('TemplateTable', () => {
     expect(Number(wrapper.get('[data-entry-details]').attributes('colspan'))).toBe(
       row.findAll('td').filter((td) => td.isVisible()).length,
     )
+    wrapper.unmount()
   })
 })
 

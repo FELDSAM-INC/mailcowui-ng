@@ -208,18 +208,22 @@ describe('TemplateTable', () => {
   it('shows quota and the active state from md, TLS and 2FA from xl, the protocols from 2xl', () => {
     installMatchMedia({ '(min-width: 1280px)': false, '(min-width: 1536px)': false })
     const md = mountWithApp(TemplateTable, {
+      attachTo: document.body,
       props: { templates: [template()], sort: 'name', order: 'asc' },
       ...withRouter(),
     })
     expect(headers(md)).toEqual(['ID', 'Template', 'Quota', 'Action'])
+    md.unmount()
     installMatchMedia({ '(min-width: 1280px)': true, '(min-width: 1536px)': true })
     const wide = mountWithApp(TemplateTable, {
+      attachTo: document.body,
       props: { templates: [template()], sort: 'id', order: 'desc', actions: false },
       ...withRouter(),
     })
     expect(headers(wide)).toEqual(['ID', 'Template', 'Quota', 'Details'])
     expect(wide.get('[data-column="imap"]').isVisible()).toBe(false)
     expect(wide.get('th[aria-sort="descending"]').text()).toContain('ID')
+    wide.unmount()
   })
 
   it.each([true, false])(
@@ -227,6 +231,7 @@ describe('TemplateTable', () => {
     async (actions) => {
       installMatchMedia({})
       const wrapper = mountWithApp(TemplateTable, {
+        attachTo: document.body,
         props: { templates: [template()], sort: 'name', order: 'asc', actions, selectable: true },
         slots: {
           select: '<input type="checkbox" />',
@@ -243,6 +248,7 @@ describe('TemplateTable', () => {
       expect(Number(wrapper.get('[data-entry-details]').attributes('colspan'))).toBe(
         row.findAll('td').filter((td) => td.isVisible()).length,
       )
+      wrapper.unmount()
     },
   )
 

@@ -78,6 +78,7 @@ describe('BulkActionBar', () => {
 
   it('disables opening with no selection or during work and closes when selection is cleared', async () => {
     const wrapper = mountWithApp(BulkActionBar, {
+      attachTo: document.body,
       props: { count: 0, actions: [...actions, { id: 'deactivate', label: 'Deactivate' }] },
     })
     expect(wrapper.get('[data-bulk-toggle]').attributes('disabled')).toBeDefined()
@@ -88,6 +89,7 @@ describe('BulkActionBar', () => {
     await wrapper.setProps({ count: 0 })
     await flushPromises()
     expect(wrapper.get('[data-bulk-actions]').isVisible()).toBe(false)
+    wrapper.unmount()
   })
 
   it('keeps desktop actions visible and resets the mobile panel when resizing', async () => {

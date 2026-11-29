@@ -71,6 +71,8 @@ jobs:
           context: .
           file: docker/Dockerfile
           target: build-output
+          build-args: |
+            VITE_MODERN_UI_VERSION=${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
           platforms: linux/amd64
           outputs: type=local,dest=dist
           cache-from: type=gha,scope=ui-assets-linux-amd64

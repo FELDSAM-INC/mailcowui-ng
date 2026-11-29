@@ -22,7 +22,8 @@ test.describe('dashboard @operations', () => {
       'Hostname',
       'Architecture',
       'IPs',
-      'Version',
+      'mailcow version',
+      'Modern UI version',
       'System Time',
       'Timezone',
       'Uptime',
@@ -42,6 +43,15 @@ test.describe('dashboard @operations', () => {
     await expect(host.locator('[data-cpu]')).toHaveText(/^4 Cores @ \d+%$/)
     await expect(host.locator('[data-memory]')).toHaveText(/^8 GiB @ \d+%$/)
     await expect(host.locator('[data-version]')).toContainText('2026-09a')
+    await expect(host.locator('[data-ui-version]')).toHaveText(/\S/)
+    await expect(host.getByRole('link', { name: 'Releases', exact: true })).toHaveAttribute(
+      'href',
+      'https://github.com/FELDSAM-INC/mailcow-modern-ui/releases',
+    )
+    await expect(host.getByRole('link', { name: 'Update instructions' })).toHaveAttribute(
+      'href',
+      'https://github.com/FELDSAM-INC/mailcow-modern-ui/blob/main/docs/maintenance.md#update',
+    )
     await expectAccessible()
     await expectNoHorizontalScroll()
     await expectTouchTargets()

@@ -11,6 +11,7 @@ COPY index.html vite.config.ts tsconfig*.json ./
 COPY src/ src/
 COPY public/ public/
 COPY docker/nginx/security-headers.conf docker/nginx/security-headers.conf
+ARG VITE_MODERN_UI_VERSION
 RUN npm run build
 
 # Export the same dist used by browser tests and both native container builds in CI.

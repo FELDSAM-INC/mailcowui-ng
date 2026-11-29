@@ -12,6 +12,7 @@ import type { HostOverview, MailStorageUsage } from '@/api'
 import { lt } from '@/i18n'
 import { useFormat } from '@/i18n/format'
 import { toBcp47 } from '@/i18n/locales'
+import { buttonVariants } from '@/shared/ui/button'
 
 import SectionError from '../../live/components/SectionError.vue'
 import type { ChartSample } from '../../charts/scale'
@@ -51,6 +52,12 @@ const hostTime = computed(() => {
     return new Intl.DateTimeFormat(toBcp47(fmt.locale.value), options).format(date)
   }
 })
+
+const buildVersion: string | undefined = import.meta.env.VITE_MODERN_UI_VERSION
+const uiVersion =
+  buildVersion && /^[0-9a-f]{40}$/.test(buildVersion)
+    ? `dev-${buildVersion.slice(0, 8)}`
+    : buildVersion
 
 const TERM = 'text-gray-600 dark:text-gray-400'
 const VALUE = 'min-w-0 wrap-anywhere text-gray-900 dark:text-white'
@@ -101,6 +108,26 @@ const LOADING =
       </dd>
       <dt :class="TERM">{{ t('operations.dashboard.version') }}</dt>
       <dd :class="VALUE" class="mb-2 sm:mb-0"><VersionLine /></dd>
+      <dt :class="TERM">{{ t('operations.dashboard.modernUiVersion') }}</dt>
+      <dd :class="VALUE" class="mb-2 flex flex-wrap items-center gap-x-4 sm:mb-0">
+        <span class="font-semibold" data-ui-version>{{
+          uiVersion || t('operations.dashboard.localBuild')
+        }}</span>
+        <a
+          href="https://github.com/FELDSAM-INC/mailcow-modern-ui/releases"
+          target="_blank"
+          rel="noopener noreferrer"
+          :class="buttonVariants({ variant: 'link', class: 'min-h-11' })"
+          >{{ t('operations.dashboard.modernUiReleases') }}</a
+        >
+        <a
+          href="https://github.com/FELDSAM-INC/mailcow-modern-ui/blob/main/docs/maintenance.md#update"
+          target="_blank"
+          rel="noopener noreferrer"
+          :class="buttonVariants({ variant: 'link', class: 'min-h-11' })"
+          >{{ t('operations.dashboard.updateGuide') }}</a
+        >
+      </dd>
       <template v-if="overview || !overviewFailed">
         <dt :class="TERM">{{ lt('debug.current_time') }}</dt>
         <dd :class="VALUE" class="mb-2 tabular-nums sm:mb-0" data-host-time>

@@ -65,6 +65,11 @@ The preview defaults to `http://localhost:4173/ng/`; its port can be set with `P
 Secure cookies and WebAuthn needs a secure context; use the HTTPS API/smoke setup for those flows
 rather than treating a plain-HTTP proxy as a production-equivalent authentication environment.
 
+System & Containers shows the Modern UI build alongside the mailcow version. Published
+UI builds show the release tag or, for development images, the short Git revision.
+For a custom build, set `VITE_MODERN_UI_VERSION` when running `npm run build` or pass it
+to Docker with `--build-arg VITE_MODERN_UI_VERSION=...`. An unlabelled build shows “Local build”.
+
 ## Project structure
 
 | Path                             | Purpose                                                                                              |

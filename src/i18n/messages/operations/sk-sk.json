@@ -21,7 +21,11 @@
     "dashboard": {
       "sectionError": "Túto časť sa nepodarilo načítať.",
       "ips": "IP adresy",
-      "version": "Verzia",
+      "version": "Verzia mailcow",
+      "modernUiVersion": "Verzia Modern UI",
+      "modernUiReleases": "Vydania",
+      "updateGuide": "Postup aktualizácie",
+      "localBuild": "Lokálne zostavenie",
       "cpu": "CPU",
       "unavailable": "Nedostupné"
     },

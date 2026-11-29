@@ -21,7 +21,11 @@
     "dashboard": {
       "sectionError": "This section could not be loaded.",
       "ips": "IPs",
-      "version": "Version",
+      "version": "mailcow version",
+      "modernUiVersion": "Modern UI version",
+      "modernUiReleases": "Releases",
+      "updateGuide": "Update instructions",
+      "localBuild": "Local build",
       "cpu": "CPU",
       "unavailable": "Unavailable"
     },

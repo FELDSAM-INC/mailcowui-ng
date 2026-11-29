@@ -1,7 +1,7 @@
 // UI 011 (FR-004–FR-007, FR-025, T051): the host card in legacy order, the host's time in its own
 // time zone, the uptime in words, the disk usage, and one failing read that hides nothing else.
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import HostSection from '@/features/operations/dashboard/components/HostSection.vue'
 
@@ -31,13 +31,29 @@ async function mountHost(props: Record<string, unknown> = {}) {
 }
 
 describe('HostSection', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it.each([
+    ['v0.1.0-preview.6', 'v0.1.0-preview.6'],
+    ['123456789abcdef0123456789abcdef012345678', 'dev-12345678'],
+    ['', 'Local build'],
+  ])(
+    'shows the bundled UI version for build %j even when host metrics fail',
+    async (build, label) => {
+      vi.stubEnv('VITE_MODERN_UI_VERSION', build)
+      const wrapper = await mountHost({ overview: undefined, overviewFailed: true })
+      expect(wrapper.get('[data-ui-version]').text()).toBe(label)
+    },
+  )
+
   it('keeps the overview rows and chart space while values are loading without inventing measurements', async () => {
     const wrapper = await mountHost({ overview: undefined })
     expect(wrapper.findAll('dt').map((term) => term.text())).toEqual([
       'Hostname',
       'Architecture',
       'IPs',
-      'Version',
+      'mailcow version',
+      'Modern UI version',
       'System Time',
       'Timezone',
       'Uptime',
@@ -57,7 +73,8 @@ describe('HostSection', () => {
       'Hostname',
       'Architecture',
       'IPs',
-      'Version',
+      'mailcow version',
+      'Modern UI version',
       'System Time',
       'Timezone',
       'Uptime',
@@ -105,7 +122,8 @@ describe('HostSection', () => {
     expect(wrapper.find('[data-overview-error]').exists()).toBe(true)
     expect(wrapper.findAll('dt').map((term) => term.text())).toEqual([
       'IPs',
-      'Version',
+      'mailcow version',
+      'Modern UI version',
       'Disk usage',
     ])
     expect(wrapper.find('[data-cpu-memory]').exists()).toBe(false)

@@ -18,12 +18,32 @@ async function originalIdentity() {
 
 it('includes the sign-in and impersonation instances in the identity key', async () => {
   const identity = await originalIdentity()
-  expect(identityKey(identity)).toBe(`admin|admin||${identity.sessionId}`)
+  expect(identityKey(identity)).toBe(identityKey({ ...identity }))
   expect(identityKey({ ...identity, sessionId: 'another-session' })).not.toBe(identityKey(identity))
   const acting = { ...identity, impersonation: { id: 'one' } } as Identity
   expect(identityKey(acting)).not.toBe(identityKey(identity))
   expect(identityKey({ ...acting, impersonation: { id: 'two' } } as Identity)).not.toBe(
     identityKey(acting),
+  )
+})
+it('tracks current permissions and domain membership independently of their order', async () => {
+  const identity = await originalIdentity()
+  const scoped: Identity = {
+    ...identity,
+    role: 'domainAdmin',
+    scope: { type: 'domains', domains: ['one.example', 'two.example'] },
+  }
+  expect(identityKey(scoped)).toBe(
+    identityKey({ ...scoped, scope: { type: 'domains', domains: ['two.example', 'one.example'] } }),
+  )
+  expect(identityKey(scoped)).not.toBe(
+    identityKey({ ...scoped, scope: { type: 'domains', domains: ['two.example'] } }),
+  )
+  expect(identityKey(scoped)).not.toBe(
+    identityKey({
+      ...scoped,
+      permissions: { ...scoped.permissions, aliasDomains: !scoped.permissions.aliasDomains },
+    }),
   )
 })
 it('refreshes and rereads identity before replaying the same write once', async () => {

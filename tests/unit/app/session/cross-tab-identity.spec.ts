@@ -8,8 +8,8 @@ import { useSessionStore } from '@/app/session/store'
 import type { AppMessage } from '@/shared/platform/broadcast'
 import { mockState, server, useScenario } from '../../../mocks/node'
 import { createTestRouter } from '../../support/router'
-async function setup() {
-  useScenario('admin-active')
+async function setup(scenario = 'admin-active') {
+  useScenario(scenario)
   const queryClient = createQueryClient({ retryDelay: 0 })
   await queryClient.fetchQuery(identityQuery())
   await queryClient.fetchQuery(sessionQuery())
@@ -164,6 +164,20 @@ it('uses the identity switch when only the acting instance changed and does not 
     ctx.channel.post.mock.calls.filter(([message]) => message.type === 'session-changed'),
   ).toHaveLength(0)
   ctx.stop()
+})
+it('clears previously visible data when a refresh revokes a domain in the same session', async () => {
+  const ctx = await setup('domain-admin-004')
+  try {
+    const identity = ctx.queryClient.getQueryData<Identity>(queryKeys.identity())!
+    expect(identity.scope.type).toBe('domains')
+    const next = { ...identity, scope: { type: 'domains', domains: [] } }
+    server.use(http.get('*/api/v2/me', () => HttpResponse.json({ data: next })))
+    await refreshAfterSessionChange(ctx)
+    expect(ctx.queryClient.getQueryData(['private'])).toBeUndefined()
+    expect(ctx.queryClient.getQueryData(queryKeys.identity())).toMatchObject(next)
+  } finally {
+    ctx.stop()
+  }
 })
 it('an ordinary identity refresh detects a new acting instance, while focus causes no request', async () => {
   const ctx = await setup()

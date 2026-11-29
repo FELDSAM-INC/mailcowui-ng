@@ -70,7 +70,19 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
 
 export function createQueryClient(options: { retryDelay?: number } = {}): QueryClient {
   const client = new QueryClient({
-    queryCache: new QueryCache({ onError: reportSessionProblem }),
+    queryCache: new QueryCache({
+      onError(error, query) {
+        if (
+          query.state.data !== undefined &&
+          error instanceof ApiProblem &&
+          (error.status === 401 || error.status === 403 || error.status === 404)
+        ) {
+          // A denied or removed resource must disappear even when this was a background refetch.
+          query.setState({ data: undefined, dataUpdatedAt: 0 })
+        }
+        reportSessionProblem(error)
+      },
+    }),
     mutationCache: new MutationCache({ onError: reportSessionProblem }),
     defaultOptions: {
       queries: {

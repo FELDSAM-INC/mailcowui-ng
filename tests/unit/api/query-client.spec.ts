@@ -98,6 +98,21 @@ describe('session reactions', () => {
     expect(handlers[handler]).toHaveBeenCalledWith(error)
   })
 
+  it.each([401, 403, 404])(
+    'drops previously loaded data when a refetch returns %i',
+    async (status) => {
+      const client = createQueryClient()
+      const key = ['private-detail']
+      client.setQueryData(key, { name: 'previously visible' })
+      const error = problem(status, status === 404 ? 'not-found' : 'forbidden')
+      await expect(
+        client.fetchQuery({ queryKey: key, staleTime: 0, queryFn: () => Promise.reject(error) }),
+      ).rejects.toBe(error)
+      expect(client.getQueryData(key)).toBeUndefined()
+      expect(client.getQueryState(key)?.error).toBe(error)
+    },
+  )
+
   // UI 008 T005 (research R2): a missing permission flag refreshes the identity, as `forbidden`
   // does, so the navigation and the screen follow the flag.
   it('dispatches permission-flag-required from a query and a mutation as forbidden', async () => {

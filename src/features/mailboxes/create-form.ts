@@ -38,8 +38,8 @@ export function checkCreate(
   if (!fields.shared)
     checkPasswordPair(errors, fields.password, fields.password2, { required: true })
   const quota = checkQuota(errors, 'quota', values.quota, {
-    max: rules.maxQuota === 0 ? null : rules.maxQuota,
-    unlimitedAllowed: rules.unlimitedAllowed || rules.maxQuota === 0,
+    max: rules.maxQuota,
+    unlimitedAllowed: rules.unlimitedAllowed,
   })
   const value = checkRateLimit(errors, 'rateLimit', values.rateLimitValue)
   if (Object.keys(errors).length > 0 || quota === null) return null

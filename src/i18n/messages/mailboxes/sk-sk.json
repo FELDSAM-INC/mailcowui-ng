@@ -83,6 +83,10 @@
       "gone": "Táto schránka už neexistuje alebo už pre vás nie je dostupná."
     },
     "quota": {
+      "reviewAssigned": "Skontrolujte kvóty pridelené existujúcim schránkam v tejto doméne. Znížením kvóty niektorej zo schránok uvoľníte kvótu pre novú schránku.",
+      "reviewMailboxes": "Zobraziť schránky",
+      "unlimitedAvailable": "Vaše oprávnenie tiež umožňuje vytvoriť túto schránku s neobmedzenou kvótou.",
+      "mailboxLimitTooLow": "Na pridelenie kvóty musí byť maximálna kvóta na schránku v tejto doméne aspoň 1 MiB.",
       "max": "max. {max} MiB",
       "unlimitedHint": "0 = ∞"
     },

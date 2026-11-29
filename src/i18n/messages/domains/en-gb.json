@@ -81,9 +81,13 @@
       }
     },
     "sort": {
+      "quotaAllocated": "Assigned quota",
       "storageUsed": "Storage used"
     },
     "usage": {
+      "fullyAssigned": "Fully assigned",
+      "unassigned": "{size} unassigned",
+      "overassigned": "Over-assigned by {size}",
       "left": "{count} left",
       "nearlyFull": "Nearly full",
       "of": "{used} of {limit}",

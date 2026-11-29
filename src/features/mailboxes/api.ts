@@ -28,6 +28,7 @@ import { captureSessionScope } from '@/api/session-scope'
 import type { DomainPickerSource } from '@/shared/components/DomainPicker.vue'
 
 import type { Patch } from './patch'
+import { MIB } from './quota'
 import type { Mailbox, MailboxCreated, MailboxDeletionPreview, MailboxRenamed } from './types'
 
 export interface MailboxPage {
@@ -399,6 +400,8 @@ export function domainOptions(name: string) {
     queryKey: queryKeys.domains.detail(name),
     queryFn: async () =>
       requireData(await api.GET('/domains/{domain}', { params: { path: { domain: name } } })).data,
+    // Recheck when the operator returns from adjusting quotas in the mailbox list.
+    refetchOnWindowFocus: (query) => (query.state.data?.usage.maxNewMailboxQuota ?? MIB) < MIB,
     staleTime: 0,
   })
 }

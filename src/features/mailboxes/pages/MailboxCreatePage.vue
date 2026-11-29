@@ -4,8 +4,8 @@
 // domain, the template (Default first; another template replaces the values without asking, as
 // legacy), the password with "generate", the haveibeenpwned check and the policy, its repeat, then
 // the mailbox values in legacy's order with "Add". The quota follows the chosen domain: legacy's
-// "max." badge, "Please select a domain first" before one is chosen, and legacy's warning with the
-// quota fixed at 0 when the domain has no quota left. Only values that differ from the template are
+// "max." badge, "Please select a domain first" before one is chosen, and reallocation guidance when
+// the domain has no quota left. An unlimited quota is possible with the matching permission. Only values that differ from the template are
 // sent, with the local part, domain, template, quota and password (FR-025); the request carries the
 // password, so it goes through `useSecretRequest`. After the creation the mailbox page opens with
 // legacy's `success.mailbox_added` and any failed follow-up step; errors stay on their fields with
@@ -46,7 +46,8 @@ import { useMailboxFieldDisplay } from '../field-display'
 import { setMailboxFlash } from '../flash'
 import { createRequest, valuesFrom, type MailboxValues, type TemplateSource } from '../form-values'
 import { mailboxProblem } from '../problems'
-import { prefillQuotaMib } from '../quota'
+import { mailboxListLink } from '../links'
+import { MIB, prefillQuotaMib } from '../quota'
 import { allTemplatesOptions } from '../templates-api'
 
 const ID = 'mailbox-add'
@@ -102,7 +103,9 @@ const domainQuery = useQuery(
 )
 const domainData = computed(() => (domain.value ? domainQuery.data.value : undefined))
 const maxQuota = computed(() => domainData.value?.usage.maxNewMailboxQuota ?? null)
-const exhausted = computed(() => maxQuota.value === 0)
+const exhausted = computed(() => maxQuota.value !== null && maxQuota.value < MIB)
+const unlimitedAllowed = computed(() => canSetUnlimited(identity.value))
+const creationBlocked = computed(() => exhausted.value && !unlimitedAllowed.value)
 
 const template = computed<TemplateSource | null>(() => {
   const chosen = templates.value.find((item) => item.id === templateId.value)
@@ -169,7 +172,7 @@ const form = useProblemForm({
 const secret = useSecretRequest(createMailbox)
 
 async function submit() {
-  if (!values.value || !template.value || secret.pending.value) return
+  if (!values.value || !template.value || secret.pending.value || creationBlocked.value) return
   const errors: ClientErrors = {}
   const checked = checkCreate(
     errors,
@@ -182,7 +185,7 @@ async function submit() {
       password2: password2.value,
     },
     values.value,
-    { maxQuota: maxQuota.value, unlimitedAllowed: canSetUnlimited(identity.value) },
+    { maxQuota: maxQuota.value, unlimitedAllowed: unlimitedAllowed.value },
   )
   if (!checked || !domain.value) {
     await form.setClientMessages(translate(errors))
@@ -219,6 +222,9 @@ async function submit() {
   }
   if (problem.is('validation-failed') && problem.fieldErrors?.has('password')) {
     void policyQuery.refetch()
+  }
+  if (problem.is('validation-failed') && problem.fieldErrors?.has('quota')) {
+    void domainQuery.refetch()
   }
   const view = mailboxProblem(problem)
   if (Object.keys(view.fields).length > 0) await form.setClientMessages(translate(view.fields))
@@ -336,6 +342,26 @@ function remember(option: DomainPickerOption) {
         @pick="remember"
         @update:model-value="domain = ($event as string | null) ?? null"
       />
+      <div
+        v-if="exhausted && domainData"
+        :id="`${ID}-quota-notice`"
+        data-quota-exhausted
+        role="status"
+        class="flex flex-col items-start gap-1 rounded-lg border border-gray-200 p-3 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300"
+      >
+        <template v-if="domainData.maxMailboxQuota >= MIB">
+          <p>{{ t('mailboxes.quota.reviewAssigned') }}</p>
+          <RouterLink
+            :to="mailboxListLink({ domain: domainData.name })"
+            target="_blank"
+            rel="noopener"
+            :class="buttonVariants({ variant: 'link', class: 'min-h-11' })"
+            >{{ t('mailboxes.quota.reviewMailboxes') }}</RouterLink
+          >
+        </template>
+        <p v-else>{{ t('mailboxes.quota.mailboxLimitTooLow') }}</p>
+        <p v-if="unlimitedAllowed">{{ t('mailboxes.quota.unlimitedAvailable') }}</p>
+      </div>
       <TemplateSelect
         :id="`${ID}-template`"
         :label="lt('mailbox.template')"
@@ -376,6 +402,7 @@ function remember(option: DomainPickerOption) {
             :max="maxQuota"
             :awaiting-domain="!domain"
             :exhausted="exhausted"
+            :unlimited-allowed="unlimitedAllowed"
             :errors="form.errorsFor('quota')"
             @update:model-value="values = { ...values!, quota: $event }"
           />
@@ -388,7 +415,7 @@ function remember(option: DomainPickerOption) {
         <button
           type="submit"
           :class="buttonVariants({ variant: 'default' })"
-          :disabled="secret.pending.value"
+          :disabled="secret.pending.value || creationBlocked"
         >
           {{ secret.pending.value ? t('sections.saving') : lt('admin.add') }}
         </button>

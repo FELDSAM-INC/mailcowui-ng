@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A usage pair as text and as a bar (UI 002 research D10, FR-008, FR-076): nearly full from 90 %
-// and over the limit are marked by an icon and text, not colour alone; the bar is decorative.
+// Counts warn near their limit. Assigning the whole quota to mailboxes is expected.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -14,7 +13,7 @@ const props = withDefaults(
     label: string
     used: number
     limit: number
-    kind: 'count' | 'size'
+    kind: 'count' | 'allocation'
     usageId?: string
     showLabel?: boolean
     left?: number | null
@@ -25,17 +24,25 @@ const { t } = useI18n()
 const format = useDomainFormat()
 
 const level = computed(() => usageLevel(props.used, props.limit))
-const value = (n: number) => (props.kind === 'size' ? format.size(n) : format.count(n))
+const value = (n: number) => (props.kind === 'allocation' ? format.size(n) : format.count(n))
 const percent = computed(() =>
   props.limit <= 0 ? 100 : Math.min(100, Math.round((props.used / props.limit) * 100)),
 )
-const barTone = computed(() =>
-  level.value === 'over'
-    ? 'bg-red-500'
-    : level.value === 'nearlyFull'
-      ? 'bg-amber-500'
-      : 'bg-brand-500',
+const assignment = computed(() => {
+  if (props.kind !== 'allocation') return null
+  const left = props.limit - props.used
+  if (left < 0) return t('domains.usage.overassigned', { size: format.size(-left) })
+  if (left === 0) return t('domains.usage.fullyAssigned')
+  return t('domains.usage.unassigned', { size: format.size(left) })
+})
+const warning = computed(
+  () => level.value === 'over' || (props.kind === 'count' && level.value === 'nearlyFull'),
 )
+const barTone = computed(() => {
+  if (level.value === 'over') return 'bg-red-500'
+  if (props.kind === 'allocation') return 'bg-gray-500 dark:bg-gray-400'
+  return warning.value ? 'bg-amber-500' : 'bg-brand-500'
+})
 const levelTone = computed(() =>
   level.value === 'over' ? 'text-red-700 dark:text-red-400' : 'text-amber-800 dark:text-amber-300',
 )
@@ -59,12 +66,12 @@ const levelTone = computed(() =>
     </div>
     <div class="flex flex-wrap items-center gap-x-3 text-xs">
       <span
-        v-if="level !== 'ok'"
+        v-if="assignment || warning"
         class="inline-flex items-center gap-1 font-medium"
-        :class="levelTone"
+        :class="warning ? levelTone : 'text-gray-600 dark:text-gray-400'"
       >
-        <WarningIcon class="size-3.5" />
-        {{ t(`domains.usage.${level}`) }}
+        <WarningIcon v-if="warning" class="size-3.5" />
+        {{ assignment ?? t(`domains.usage.${level}`) }}
       </span>
       <span v-if="left !== null" class="text-gray-600 dark:text-gray-400">
         {{ t('domains.usage.left', { count: format.count(left) }) }}

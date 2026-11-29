@@ -30,7 +30,7 @@ const withRouter = { global: { plugins: [router()] } }
 const plain = (text: string) => text.replace(/[  ]/g, ' ')
 
 describe('UsageMeter', () => {
-  it('shows the pair as text, the level by text and icon, and an aria-hidden bar', () => {
+  it('shows the pair as text, the level by text and icon, and an aria-hidden bar', async () => {
     const wrapper = mountWithApp(UsageMeter, {
       props: { label: 'Aliases', used: 380, limit: 400, kind: 'count', usageId: 'aliases' },
     })
@@ -47,11 +47,19 @@ describe('UsageMeter', () => {
         label: 'Quota',
         used: 9.5 * 1024 ** 3,
         limit: 10 * 1024 ** 3,
-        kind: 'size',
+        kind: 'allocation',
         usageId: 'quota',
       },
     })
     expect(plain(sizes.text())).toContain('9.5 GiB of 10 GiB')
+    expect(plain(sizes.text())).toContain('512 MiB unassigned')
+    expect(sizes.find('svg').exists()).toBe(false)
+    await sizes.setProps({ used: 3 * 1024 ** 3, limit: 3 * 1024 ** 3 })
+    expect(sizes.text()).toContain('Fully assigned')
+    expect(sizes.find('svg').exists()).toBe(false)
+    await sizes.setProps({ used: 4 * 1024 ** 3 })
+    expect(plain(sizes.text())).toContain('Over-assigned by 1 GiB')
+    expect(sizes.find('svg').exists()).toBe(true)
     const ok = mountWithApp(UsageMeter, {
       props: { label: 'Mailboxes', used: 1, limit: 10, kind: 'count', usageId: 'mailboxes' },
     })

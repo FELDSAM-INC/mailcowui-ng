@@ -67,7 +67,7 @@ test.describe('domain list', () => {
     const item = entry(page, 'relayhost.example')
     if (!isNarrow(page)) {
       const table = page.getByRole('table')
-      for (const header of ['Domain', 'Mailboxes', 'Aliases', 'Quota', 'Statistics']) {
+      for (const header of ['Domain', 'Mailboxes', 'Aliases', 'Assigned quota', 'Statistics']) {
         await expect(table.getByRole('columnheader', { name: new RegExp(header) })).toBeVisible()
       }
       await expect(table.getByRole('columnheader', { name: /Rate limit/ })).toBeVisible()
@@ -232,7 +232,7 @@ test.describe('domain list', () => {
     await expect(item.locator('[data-usage="aliases"]')).toContainText('380 of 400')
     await expect(item.locator('[data-usage="aliases"]')).toContainText('Nearly full')
     await expect(item.locator('[data-usage="quota"]')).toContainText('9.5 GiB of 10 GiB')
-    await expect(item.locator('[data-usage="quota"]')).toContainText('Nearly full')
+    await expect(item.locator('[data-usage="quota"]')).toContainText('512 MiB unassigned')
     await expect(item.locator('[data-usage="quota"] [data-bar]')).toHaveAttribute(
       'aria-hidden',
       'true',

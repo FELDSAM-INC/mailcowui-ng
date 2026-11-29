@@ -60,10 +60,10 @@ const id = computed(() => `domain-card-${props.domain.name.replace(/[^a-z0-9-]/g
         usage-id="aliases"
       />
       <UsageMeter
-        :label="lt('mailbox.domain_quota')"
+        :label="t('domains.sort.quotaAllocated')"
         :used="domain.usage.quotaAllocated"
         :limit="domain.domainQuota"
-        kind="size"
+        kind="allocation"
         usage-id="quota"
       />
     </div>

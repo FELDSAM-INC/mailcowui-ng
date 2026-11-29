@@ -37,7 +37,7 @@ describe('MailboxQuotaField', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['2048'])
   })
 
-  it('waits for a domain, and shows legacy’s warning when the domain has no quota left', () => {
+  it('waits for a domain and hides the unlimited value when it cannot be chosen', async () => {
     const waiting = mountWithApp(MailboxQuotaField, {
       props: { id: 'q', labelKey: 'add.quota_mb', modelValue: '0', awaitingDomain: true },
     })
@@ -46,9 +46,10 @@ describe('MailboxQuotaField', () => {
     const exhausted = mountWithApp(MailboxQuotaField, {
       props: { id: 'q', labelKey: 'add.quota_mb', modelValue: '0', max: 0, exhausted: true },
     })
-    expect(exhausted.get('[data-quota-exhausted]').text()).toBe(
-      'Domain quota exceeded: Only unlimited mailboxes can be created in this domain scope.',
-    )
+    expect((exhausted.get('input').element as HTMLInputElement).value).toBe('0')
+    await exhausted.setProps({ unlimitedAllowed: false })
+    expect((exhausted.get('input').element as HTMLInputElement).value).toBe('')
+    expect(exhausted.text()).not.toContain('0 = ∞')
   })
 })
 

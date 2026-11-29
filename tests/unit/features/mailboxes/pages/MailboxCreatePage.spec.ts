@@ -116,15 +116,14 @@ describe('checkCreate', () => {
     ])
   })
 
-  it('accepts only 0 when the domain has no quota left', () => {
-    expect(
-      checkCreate(
-        {},
-        fields,
-        { ...values(), quota: '0' },
-        { maxQuota: 0, unlimitedAllowed: false },
-      ),
-    ).toMatchObject({ quota: 0 })
+  it('accepts only a permitted unlimited quota when the domain has no quota left', () => {
+    for (const unlimitedAllowed of [false, true]) {
+      const rules = { maxQuota: 0, unlimitedAllowed }
+      expect(checkCreate({}, fields, { ...values(), quota: '1' }, rules)).toBeNull()
+      const result = checkCreate({}, fields, { ...values(), quota: '0' }, rules)
+      if (unlimitedAllowed) expect(result?.quota).toBe(0)
+      else expect(result).toBeNull()
+    }
   })
 
   it('maps problem paths to the form’s controls', () => {

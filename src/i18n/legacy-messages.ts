@@ -136,7 +136,6 @@ export const LEGACY_TEXTS: Readonly<Partial<Record<string, LegacyKey>>> = {
   'domains.sort.backupMx': 'mailbox.backup_mx',
   'domains.sort.mailboxes': 'mailbox.mailboxes',
   'domains.sort.aliases': 'mailbox.aliases',
-  'domains.sort.quotaAllocated': 'mailbox.domain_quota',
   'domains.sort.maxAliases': 'mailbox.max_aliases',
   'domains.sort.maxMailboxes': 'mailbox.max_mailboxes',
   'domains.sort.maxMailboxQuota': 'mailbox.mailbox_quota',

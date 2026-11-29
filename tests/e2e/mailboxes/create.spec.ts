@@ -117,17 +117,54 @@ test.describe('add mailbox', () => {
     await expect(form(page).locator('[data-form-error]')).toBeVisible()
   })
 
-  test('US2-AS9 no quota left: legacy’s warning and only unlimited mailboxes', async ({
-    page,
-    mockApi,
-  }) => {
-    await mockApi.use('admin-create')
-    await open(page, 'nospace.example')
-    await expect(form(page)).toContainText(
-      'Domain quota exceeded: Only unlimited mailboxes can be created in this domain scope.',
-    )
-    await expect(page.getByLabel('Quota (MiB)')).toHaveValue('0')
-  })
+  for (const scenario of ['admin-create', 'domain-admin-create-limited']) {
+    test(`no quota left: review assigned quotas first and respect permissions (${scenario})`, async ({
+      page,
+      mockApi,
+    }) => {
+      await mockApi.use(scenario)
+      await open(page, 'nospace.example')
+      const notice = form(page).locator('[data-quota-exhausted]')
+      await expect(notice.locator('p').first()).toContainText('Lower a mailbox’s quota')
+      await expect(notice.getByRole('link', { name: 'Review mailboxes' })).toHaveAttribute(
+        'href',
+        /mailboxes\?domain=nospace\.example$/,
+      )
+      const quota = page.getByLabel('Quota (MiB)')
+      const add = page
+        .locator('[data-sticky-save]')
+        .getByRole('button', { name: 'Add', exact: true })
+      await expect(quota).toBeDisabled()
+      await fill(page, 'new.user')
+      if (scenario === 'admin-create') {
+        await expect(notice).toContainText('unlimited quota')
+        await expect(quota).toHaveValue('0')
+        await add.click()
+        await expect(page).toHaveURL(/new\.user@nospace\.example$/)
+        expect((await creates(mockApi))[0]?.body).toMatchObject({ quota: 0 })
+      } else {
+        await expect(notice).not.toContainText('unlimited')
+        await expect(form(page)).not.toContainText('0 = ∞')
+        await expect(quota).toHaveValue('')
+        await expect(add).toBeDisabled()
+        await form(page).evaluate((node) => (node as HTMLFormElement).requestSubmit())
+        expect(await creates(mockApi)).toHaveLength(0)
+
+        // Release half of the assigned quota, then return to the open creation form.
+        await mockApi.patch({
+          mailboxes: { set: { 'big@nospace.example': { quota: 512 * 1024 ** 2 } } },
+        })
+        await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
+        await expect(notice).toHaveCount(0)
+        await expect(quota).toHaveValue('512')
+        await expect(add).toBeEnabled()
+        await expect(page.getByLabel('Username (left part of an email address)')).toHaveValue(
+          'new.user',
+        )
+        await expect(page.getByLabel('Password', { exact: true })).toHaveValue('Secret-123')
+      }
+    })
+  }
 
   test('US2-AS4 the strict policy is listed and a generated password meets it', async ({
     page,

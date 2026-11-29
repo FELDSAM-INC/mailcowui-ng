@@ -81,9 +81,13 @@
       }
     },
     "sort": {
+      "quotaAllocated": "Přidělená kvóta",
       "storageUsed": "Využité úložiště"
     },
     "usage": {
+      "fullyAssigned": "Plně přiděleno",
+      "unassigned": "Zbývá přidělit {size}",
+      "overassigned": "Přiděleno o {size} více, než je limit",
       "left": "Zbývá: {count}",
       "nearlyFull": "Téměř plné",
       "of": "{used} z {limit}",

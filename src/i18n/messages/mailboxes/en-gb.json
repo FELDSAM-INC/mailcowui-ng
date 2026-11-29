@@ -83,6 +83,10 @@
       "gone": "This mailbox no longer exists or is no longer available to you."
     },
     "quota": {
+      "reviewAssigned": "Review the quotas assigned to existing mailboxes in this domain. Lower a mailbox’s quota to make room for the new mailbox.",
+      "reviewMailboxes": "Review mailboxes",
+      "unlimitedAvailable": "With your permissions, you can also create this mailbox with unlimited quota.",
+      "mailboxLimitTooLow": "The domain’s maximum quota per mailbox must be at least 1 MiB to assign a quota.",
       "max": "max. {max} MiB",
       "unlimitedHint": "0 = ∞"
     },

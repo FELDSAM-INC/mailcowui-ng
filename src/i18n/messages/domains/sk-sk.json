@@ -81,9 +81,13 @@
       }
     },
     "sort": {
+      "quotaAllocated": "Pridelená kvóta",
       "storageUsed": "Využité úložisko"
     },
     "usage": {
+      "fullyAssigned": "Plne pridelené",
+      "unassigned": "Zostáva prideliť {size}",
+      "overassigned": "Pridelené o {size} viac ako limit",
       "left": "Zostáva: {count}",
       "nearlyFull": "Takmer plné",
       "of": "{used} z {limit}",

@@ -21,6 +21,7 @@ test.describe('domain page', () => {
     await expect(usage).toContainText('8 of 10')
     await expect(usage).toContainText('380 of 400')
     await expect(usage).toContainText('9.5 GiB of 10 GiB')
+    await expect(usage.locator('[data-usage="quota"]')).toContainText('512 MiB unassigned')
     await expect(usage).toContainText('7.3 GiB')
     await expect(usage).toContainText('12,345')
     await expect(usage).not.toContainText('Default mailbox size')

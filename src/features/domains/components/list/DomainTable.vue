@@ -55,7 +55,7 @@ interface Column {
 const COLUMNS: Column[] = [
   { key: 'mailboxes', labelKey: legacy('mailbox.mailboxes'), sort: 'mailboxes' },
   { key: 'aliases', labelKey: legacy('mailbox.aliases'), sort: 'aliases' },
-  { key: 'quota', labelKey: legacy('mailbox.domain_quota'), sort: 'quotaAllocated' },
+  { key: 'quota', labelKey: 'domains.sort.quotaAllocated', sort: 'quotaAllocated' },
   { key: 'storage', labelKey: legacy('mailbox.stats'), sort: 'storageUsed' },
   {
     key: 'maxQuota',
@@ -182,10 +182,10 @@ const tableView = useDataColumns(
               class="px-3 py-3"
             >
               <UsageMeter
-                :label="lt('mailbox.domain_quota')"
+                :label="t('domains.sort.quotaAllocated')"
                 :used="domain.usage.quotaAllocated"
                 :limit="domain.domainQuota"
-                kind="size"
+                kind="allocation"
                 usage-id="quota"
                 :show-label="false"
               />

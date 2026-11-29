@@ -425,6 +425,7 @@ const times = computed(() => [
         v-model="s.form.value.quota"
         label-key="edit.quota_mb"
         :max="mailbox.largestAllowedQuota"
+        :unlimited-allowed="canSetUnlimited(identity, mailbox.quota)"
         :errors="s.errorsFor('quota')"
       />
       <SenderAclField :state="senders" />

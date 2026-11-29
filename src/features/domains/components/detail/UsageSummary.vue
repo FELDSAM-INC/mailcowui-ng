@@ -5,6 +5,8 @@
 // (storage and messages) and the maximum size of a mailbox (the default mailbox size is left out,
 // owner decision). The counts
 // are the action area where UI 003 and UI 004 link mailboxes and aliases (data-model §9).
+import { useI18n } from 'vue-i18n'
+
 import { lt } from '@/i18n'
 import type { Domain } from '@/api'
 
@@ -12,6 +14,7 @@ import { useDomainFormat } from '../../format'
 import UsageMeter from '../list/UsageMeter.vue'
 
 defineProps<{ domain: Domain }>()
+const { t } = useI18n()
 const format = useDomainFormat()
 </script>
 
@@ -42,10 +45,10 @@ const format = useDomainFormat()
         usage-id="aliases"
       />
       <UsageMeter
-        :label="lt('mailbox.domain_quota')"
+        :label="t('domains.sort.quotaAllocated')"
         :used="domain.usage.quotaAllocated"
         :limit="domain.domainQuota"
-        kind="size"
+        kind="allocation"
         usage-id="quota"
       />
     </div>

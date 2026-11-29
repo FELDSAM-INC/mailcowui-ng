@@ -179,6 +179,22 @@ it('clears previously visible data when a refresh revokes a domain in the same s
     ctx.stop()
   }
 })
+it('updates a permission in place for the same domain administrator and assigned domains', async () => {
+  const ctx = await setup('domain-admin-004')
+  try {
+    const identity = ctx.queryClient.getQueryData<Identity>(queryKeys.identity())!
+    ctx.queryClient.setQueryData(queryKeys.identity(), {
+      ...identity,
+      permissions: { ...identity.permissions, domainDesc: !identity.permissions.domainDesc },
+    })
+    expect(useSessionStore().identityTransition).toBe(false)
+    expect(
+      ctx.queryClient.getQueryData<Identity>(queryKeys.identity())?.permissions.domainDesc,
+    ).toBe(!identity.permissions.domainDesc)
+  } finally {
+    ctx.stop()
+  }
+})
 it('an ordinary identity refresh detects a new acting instance, while focus causes no request', async () => {
   const ctx = await setup()
   const before = mockState().requests.length

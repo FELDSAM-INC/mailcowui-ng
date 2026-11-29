@@ -795,7 +795,7 @@ export type {
   Type as AuditTargetType,
 } from './generated/schema'
 
-export { identityKey } from './identity'
+export { identityKey, identityScopeKey } from './identity'
 export { setCsrfToken, setIdentityChangeHandler } from './csrf'
 
 export {

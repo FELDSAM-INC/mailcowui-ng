@@ -2,7 +2,7 @@
 // timer; a sign-in or a lifted restriction in another tab makes this tab refetch its session; a
 // sign-out there ends the session here. As a fallback, an identity refresh that reports another
 // account discards the previous account's data.
-import { onActivity, queryKeys, identityKey, problemOf, type Identity } from '@/api'
+import { onActivity, queryKeys, identityScopeKey, problemOf, type Identity } from '@/api'
 import { setDraftOwner } from '@/shared/composables/draft-registry'
 
 import type { SessionContext } from './context'
@@ -35,7 +35,7 @@ export async function refreshAfterSessionChange(ctx: SessionContext): Promise<vo
     if (
       !identity.sessionId ||
       !previous?.sessionId ||
-      identityKey(identity) !== identityKey(previous)
+      identityScopeKey(identity) !== identityScopeKey(previous)
     ) {
       await switchIdentity({ reason: 'changedInAnotherTab', identity }, ctx)
       return
@@ -48,9 +48,9 @@ export async function refreshAfterSessionChange(ctx: SessionContext): Promise<vo
   }
 }
 
-/** A refresh can change the acting instance even when username and role are unchanged. */
+/** A new session, acting instance or domain scope replaces the view. Permission flags update it in place. */
 export function watchIdentityChanges(ctx: SessionContext): () => void {
-  let known = identityKey(ctx.queryClient.getQueryData<Identity>(queryKeys.identity()))
+  let known = identityScopeKey(ctx.queryClient.getQueryData<Identity>(queryKeys.identity()))
   return ctx.queryClient.getQueryCache().subscribe((event) => {
     if (!isIdentityKey(event.query.queryKey)) return
     if (event.type === 'removed') {
@@ -59,7 +59,7 @@ export function watchIdentityChanges(ctx: SessionContext): () => void {
     }
     if (event.type !== 'updated' || event.action.type !== 'success') return
     const next = event.action.data as Identity
-    const key = identityKey(next)
+    const key = identityScopeKey(next)
     const changed = known !== null && known !== key
     known = key
     if (useSessionStore().identityTransition) return

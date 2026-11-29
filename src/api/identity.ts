@@ -3,7 +3,7 @@
 // is not an authentication credential and is never persisted separately by the client.
 import { hashKey } from '@tanstack/vue-query'
 import type { Identity } from './generated/schema'
-export function identityKey(identity: Identity | null | undefined): string | null {
+export function identityScopeKey(identity: Identity | null | undefined): string | null {
   if (!identity) return null
   const scope = identity.scope
   const scopeKey =
@@ -14,6 +14,10 @@ export function identityKey(identity: Identity | null | undefined): string | nul
     identity.impersonation?.id,
     identity.sessionId,
     scopeKey,
-    identity.permissions,
   ])
+}
+
+// A write cannot be replayed after a flag changes, even when the same account still owns the view.
+export function identityKey(identity: Identity | null | undefined): string | null {
+  return identity ? hashKey([identityScopeKey(identity), identity.permissions]) : null
 }

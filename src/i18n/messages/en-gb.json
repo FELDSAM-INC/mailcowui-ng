@@ -876,6 +876,7 @@
       "heading": "Add a passkey",
       "name": "Name (optional)",
       "nameHelp": "For example the device the passkey is stored on.",
+      "signInAgain": "Sign out and sign in again before adding a passkey.",
       "submit": "Add a passkey",
       "unsupported": "This device cannot create passkeys. You can still rename and remove your passkeys here.",
       "waiting": "Waiting for your device…"

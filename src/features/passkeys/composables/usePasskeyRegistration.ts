@@ -35,6 +35,11 @@ export function usePasskeyRegistration() {
       }
       return
     }
+    if (isApiProblem(error) && error.is('sign-in-expired')) {
+      messageKey.value = 'passkeys.add.signInAgain'
+      announce(t('passkeys.add.signInAgain'), { assertive: true })
+      return
+    }
     problem.value = isApiProblem(error)
       ? error
       : ApiProblem.fromParts({ kind: 'network', cause: error })

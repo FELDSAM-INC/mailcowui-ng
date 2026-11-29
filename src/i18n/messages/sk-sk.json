@@ -876,6 +876,7 @@
       "heading": "Pridať prístupový kľúč",
       "name": "Názov (nepovinný)",
       "nameHelp": "Napríklad zariadenie, v ktorom je prístupový kľúč uložený.",
+      "signInAgain": "Pred pridaním prístupového kľúča sa odhláste a znova prihláste.",
       "submit": "Pridať prístupový kľúč",
       "unsupported": "Toto zariadenie nemôže vytvárať prístupové kľúče. Svoje prístupové kľúče tu však môžete premenovať a odstrániť.",
       "waiting": "Čaká sa na zariadenie…"

@@ -135,6 +135,15 @@ describe('usePasskeyRegistration', () => {
     expect(registration.problem.value?.is('passkey-registration-failed')).toBe(true)
   })
 
+  it('explains how to enroll when the last sign-in is too old', async () => {
+    useScenario('admin-no-passkeys', {
+      failures: { createPasskeyRegistrationOptions: { status: 401, type: 'sign-in-expired' } },
+    })
+    const registration = await setup()
+    await registration.register()
+    expect(registration.messageKey.value).toBe('passkeys.add.signInAgain')
+  })
+
   it('maps a refused name to the field', async () => {
     useScenario('admin-no-passkeys', {
       failures: {

@@ -148,7 +148,8 @@ and browser accessibility checks are opt-in through the repository variables doc
 [CI setup guide](https://github.com/FELDSAM-INC/mailcow-rest-v2/blob/main/docs/ci-and-images.md).
 The [Codex Security workflow](.github/workflows/codex-security.yml) uses the API only for trusted
 pull-request diffs. Its estimated stop threshold defaults to $5, configurable with
-`CODEX_SECURITY_PR_MAX_COST`; add the `CODEX_SECURITY_API_KEY` Actions secret to activate it.
+`CODEX_SECURITY_PR_MAX_COST`. Configure the environment secret `CODEX_SECURITY_PROTECTED_API_KEY` in
+the `codex-security` environment with required maintainer review, as described in the CI setup guide.
 Full scans use your ChatGPT subscription locally:
 
 ```bash

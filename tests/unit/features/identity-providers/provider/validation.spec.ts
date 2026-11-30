@@ -210,6 +210,8 @@ describe('secretRequirement', () => {
     oidcForm.tokenEndpoint = oidc.type === 'genericOidc' ? (oidc.tokenEndpoint ?? '') : ''
     oidcForm.authorizationEndpoint = 'https://elsewhere.example.org'
     expect(secretRequirement(oidcForm, oidc)).toBeNull()
+    oidcForm.userInfoEndpoint = 'https://other.example.org/userinfo'
+    expect(secretRequirement(oidcForm, oidc)).toBe('addressChanged')
     const directory = stored(storedLdap({ hosts: ['a.example.org', 'b.example.org'] }))
     const ldapForm = formFromConfig(directory, capabilities)
     ldapForm.hosts = 'b.example.org, a.example.org'

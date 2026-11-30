@@ -159,6 +159,15 @@ function checkSecret(
     addViolation(errors, field, 'secretRequired', { reason: 'typeChanged' })
   } else if (!storedSecret(idp, type)) {
     addViolation(errors, field, 'secretRequired', { reason: 'noStoredSecret' })
+  } else if (
+    type === 'genericOidc' &&
+    idp.stored?.type === 'genericOidc' &&
+    idp.stored.userInfoEndpoint !== values.userInfoEndpoint
+  ) {
+    addViolation(errors, field, 'secretRequired', {
+      reason: 'addressChanged',
+      field: 'userInfoEndpoint',
+    })
   } else if (!sameAddress(idp, values)) {
     addViolation(errors, field, 'secretRequired', {
       reason: 'addressChanged',

@@ -9,7 +9,10 @@ import AppReturnAddresses from '@/features/identity-providers/provider/component
 import ConnectionTest from '@/features/identity-providers/provider/components/ConnectionTest.vue'
 import MappingField from '@/features/identity-providers/provider/components/MappingField.vue'
 import ProviderSecretField from '@/features/identity-providers/provider/components/ProviderSecretField.vue'
-import { useConnectionTest } from '@/features/identity-providers/provider/composables/useConnectionTest'
+import {
+  TEST_LIMIT_MS,
+  useConnectionTest,
+} from '@/features/identity-providers/provider/composables/useConnectionTest'
 import * as providerApi from '@/features/identity-providers/provider/api'
 import type { ProviderInput } from '@/features/identity-providers/provider/form-model'
 import { i18n } from '@/i18n'
@@ -31,12 +34,12 @@ const candidate = {
   bindPassword: 'secret',
 } as ProviderInput
 
-function withTest(limitMs?: number) {
+function withTest() {
   let api!: ReturnType<typeof useConnectionTest>
   mount(
     defineComponent({
       setup() {
-        api = useConnectionTest(limitMs ? { limitMs } : {})
+        api = useConnectionTest()
         return () => h('div')
       },
     }),
@@ -56,12 +59,15 @@ describe('useConnectionTest', () => {
       .mockImplementationOnce(
         (_settings, signal) =>
           new Promise((_resolve, reject) => {
-            signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+            if (!signal) throw new Error('Expected an abort signal')
+            signal.addEventListener('abort', () => reject(new Error('Connection test aborted')), {
+              once: true,
+            })
           }),
       )
     const running = test.run(candidate)
     expect(await test.run(candidate)).toBe('busy')
-    await vi.advanceTimersByTimeAsync(90_000)
+    await vi.advanceTimersByTimeAsync(TEST_LIMIT_MS)
     expect(await running).toBe('noResult')
     expect(transport).toHaveBeenCalledTimes(1)
     transport.mockRestore()

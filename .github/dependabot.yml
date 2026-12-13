@@ -23,6 +23,15 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # Keep the test DOM on its supported major.
+      - dependency-name: jsdom
+        versions: ['31.x']
+      # These releases persist private route paths in browser storage.
+      - dependency-name: vue-router
+        versions: ['>=5.5.0, <5.7.0']
+      # WebKit's sign-in round trip fails with this runner.
+      - dependency-name: '@playwright/test'
+        versions: ['1.65.x']
   - package-ecosystem: docker
     directory: /docker
     schedule:

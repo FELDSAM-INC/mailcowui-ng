@@ -52,6 +52,7 @@ export function sanitizeReleaseNotes(html: string, opensInNewWindow: string): st
     ALLOW_ARIA_ATTR: false,
     RETURN_DOM_FRAGMENT: true,
   })
+  if (!fragment) return ''
   for (const link of fragment.querySelectorAll('a')) {
     if (!link.hasAttribute('href')) continue
     link.setAttribute('target', '_blank')

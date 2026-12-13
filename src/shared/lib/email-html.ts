@@ -112,6 +112,10 @@ export function populateEmailPreview(
     ALLOW_ARIA_ATTR: false,
     RETURN_DOM_FRAGMENT: true,
   })
+  if (!fragment) {
+    target.body.replaceChildren()
+    return
+  }
   for (const image of fragment.querySelectorAll('img')) {
     const label = document.createElement('span')
     label.textContent = imageLabel(image.getAttribute('alt') ?? '')

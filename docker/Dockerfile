@@ -26,12 +26,15 @@ ARG LIBEXPAT_MIN_VERSION=2.10.0-r0
 ARG LIBXSLT_MIN_VERSION=1.1.43-r4
 ARG LIBXML2_MIN_VERSION=2.13.9-r5
 ARG NGINX_MIN_VERSION=1.30.7-r0
+ARG BUSYBOX_MIN_VERSION=1.37.0-r32
+ARG OPENSSL_MIN_VERSION=3.5.10-r0
 # The upstream image pins these optional modules to its nginx patch version.
 # The static UI uses none of them. Keep its unprivileged nginx configuration.
 RUN apk del nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
     && apk upgrade --no-cache \
     && apk add --no-cache "libexpat>=${LIBEXPAT_MIN_VERSION}" "libxslt>=${LIBXSLT_MIN_VERSION}" \
         "libxml2>=${LIBXML2_MIN_VERSION}" "nginx>=${NGINX_MIN_VERSION}" \
+        "busybox>=${BUSYBOX_MIN_VERSION}" "libcrypto3>=${OPENSSL_MIN_VERSION}" "libssl3>=${OPENSSL_MIN_VERSION}" \
     && nginx -v 2>&1 | grep -q 'nginx/1\.30\.'
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY docker/nginx/security-headers.conf /etc/nginx/security-headers.conf

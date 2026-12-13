@@ -71,7 +71,10 @@ Secure cookies and WebAuthn needs a secure context; use the HTTPS API/smoke setu
 rather than treating a plain-HTTP proxy as a production-equivalent authentication environment.
 
 System & Containers shows the Modern UI build alongside the mailcow version. Published
-UI builds show the release tag or, for development images, the short Git revision.
+UI builds show the release version or, for development images, the short Git revision.
+A release commit sets `version` in `package.json`. CI shows that version for the commit's
+build on `main` only (`scripts/ci/interface-version.sh`), and the release tag, which promotes
+that image without rebuilding it, must match it.
 For a custom build, set `VITE_MODERN_UI_VERSION` when running `npm run build` or pass it
 to Docker with `--build-arg VITE_MODERN_UI_VERSION=...`. An unlabelled build shows “Local build”.
 
@@ -140,6 +143,17 @@ rebuild an output directory while a browser run is using it. `npm test` runs uni
 checks, but does not build `dist/` first. CI defaults to one retry; the command above explicitly
 requests zero retries.
 
+Playwright's WebKit needs Ubuntu or Debian system libraries. On other hosts (Oracle Linux, RHEL
+and similar), run the browser tests in the official Playwright container, which has every browser
+of the installed Playwright version. It needs Docker and no host packages:
+
+```bash
+npm run test:e2e:container -- --project=mobile-webkit --workers=4 --retries=0
+```
+
+The arguments go to `playwright test`, so a path or `--project` narrows the run. The mock and
+preview servers start inside the container, without published ports.
+
 ### Separate validation categories
 
 `npm run lhci` performs Lighthouse measurements against a production preview. Its configured
@@ -153,11 +167,8 @@ Lighthouse runs separately via `npm run lhci`. The [CI workflow](.github/workflo
 configures quality, build, browser, image and conditional smoke jobs. Performance/Lighthouse
 and browser accessibility checks are opt-in through the repository variables documented in the
 [CI setup guide](https://github.com/FELDSAM-INC/mailcow-rest-v2/blob/main/docs/ci-and-images.md).
-The [Codex Security workflow](.github/workflows/codex-security.yml) uses the API only for trusted
-pull-request diffs. Its estimated stop threshold defaults to $5, configurable with
-`CODEX_SECURITY_PR_MAX_COST`. Configure the environment secret `CODEX_SECURITY_PROTECTED_API_KEY` in
-the `codex-security` environment with required maintainer review, as described in the CI setup guide.
-Full scans use your ChatGPT subscription locally:
+CI runs no Codex Security scan and uses no paid model API. Full scans use your ChatGPT
+subscription locally, before a release:
 
 ```bash
 npx --yes @openai/codex-security@0.6.0 login

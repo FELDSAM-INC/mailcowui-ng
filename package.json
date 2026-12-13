@@ -1,6 +1,6 @@
 {
   "name": "mailcowui-ng",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Mobile-first web app for mailcow-dockerized, built on mailcow REST API v2",
   "license": "GPL-3.0-only",
@@ -23,6 +23,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "vitest run --coverage",
     "test:e2e": "playwright test --project=mobile-chromium --project=desktop-chromium --project=mobile-webkit",
+    "test:e2e:container": "scripts/dev/e2e-container.sh",
     "test:smoke": "playwright test --project=smoke",
     "contract:generate": "node scripts/contract/generate.mjs",
     "contract:check": "node scripts/contract/check.mjs",

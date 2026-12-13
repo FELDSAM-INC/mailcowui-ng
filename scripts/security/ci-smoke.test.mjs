@@ -39,7 +39,8 @@ test('trusted refs retain manual, scheduled and opt-in smoke coverage', () => {
   assert.equal(enabled('schedule', 'refs/heads/main', 'false'), true)
   assert.equal(enabled('push', 'refs/heads/main', 'true'), true)
   assert.equal(enabled('push', 'refs/heads/main', 'false'), false)
-  assert.equal(enabled('push', 'refs/tags/v0.1.0-preview.5', 'true'), true)
+  assert.equal(enabled('push', 'refs/tags/v0.1.0-preview.5', 'true'), false)
+  assert.equal(enabled('workflow_dispatch', 'refs/tags/v0.1.0-preview.5', 'true'), false)
 })
 
 test('public companion checkout does not receive a dedicated secret or persist credentials', () => {

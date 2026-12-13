@@ -21,6 +21,13 @@ const props = defineProps<{
 const { t } = useI18n()
 const preset = ref<ProviderPreset>('gmail'),
   tenant = ref('')
+const presetHelp = computed(() => {
+  const key = preset.value
+  if (!(key in passwordProviders)) return t('syncSources.oauthPresetHelp')
+  return passwordProviders[key as keyof typeof passwordProviders]
+    ? lt('syncjobs.source_presets_hint')
+    : t('syncSources.customServerHelp')
+})
 const oauth = computed(() => form.value.authMechanism === 'xoauth2')
 const privateOnly = computed(
   () =>
@@ -89,11 +96,7 @@ const oauthTextFields = computed(
       </button>
     </div>
     <p class="text-sm text-muted">
-      {{
-        preset in passwordProviders
-          ? lt('syncjobs.source_presets_hint')
-          : t('syncSources.oauthPresetHelp')
-      }}
+      {{ presetHelp }}
     </p>
   </div>
   <div class="grid min-w-0 gap-4 md:grid-cols-2">

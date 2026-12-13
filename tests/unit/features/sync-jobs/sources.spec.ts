@@ -9,6 +9,7 @@ import SourcePicker from '@/features/sync-jobs/sources/SourcePicker.vue'
 import DomainPicker from '@/shared/components/DomainPicker.vue'
 import SourceEditorPage from '@/features/sync-jobs/sources/SourceEditorPage.vue'
 import { deleteSource, disconnect, type SyncSource } from '@/features/sync-jobs/sources/api'
+import { applyPreset } from '@/features/sync-jobs/sources/presets'
 import { sourceForm, sourcePatch } from '@/features/sync-jobs/sources/form'
 import {
   checkValues,
@@ -73,6 +74,28 @@ async function edit(page: VueWrapper) {
   await flushPromises()
 }
 describe('Sync sources', () => {
+  it('applies regional IMAP presets and clears a previous provider when entering an assigned or custom host', () => {
+    const form = sourceForm()
+    form.name = 'Migration'
+    form.scope = 'domain'
+    applyPreset(form, 'seznam', '')
+    expect(form.remoteHost).toBe('imap.seznam.cz')
+    applyPreset(form, 'websupport', '')
+    expect(form.remoteHost).toBe('imap.m1.websupport.sk')
+    for (const preset of ['vedos', 'webglobe', 'generic'] as const) {
+      form.remoteHost = 'old.example'
+      applyPreset(form, preset, '')
+      expect(form).toMatchObject({
+        name: 'Migration',
+        scope: 'domain',
+        remoteHost: '',
+        remotePort: 993,
+        encryption: 'ssl',
+        verifyCertificate: true,
+        authMechanism: 'plain',
+      })
+    }
+  })
   it('keeps upstream password-provider advice and explains OAuth only for OAuth presets', async () => {
     useScenario('sync-jobs-admin')
     wrapper = mountWithApp(SourceFields, {

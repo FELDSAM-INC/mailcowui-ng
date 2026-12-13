@@ -8,6 +8,20 @@ export const passwordProviders = {
   yahoo: 'imap.mail.yahoo.com',
   ionos: 'imap.ionos.de',
   strato: 'imap.strato.de',
+  seznam: 'imap.seznam.cz',
+  centrumCz: 'imap.centrum.cz',
+  atlasCz: 'imap.atlas.cz',
+  volny: 'imap.volny.cz',
+  centrumSk: 'imap.centrum.sk',
+  atlasSk: 'imap.atlas.sk',
+  pobox: 'imap.pobox.sk',
+  forpsi: 'imap.forpsi.com',
+  active24: 'imap.websupport.cz',
+  websupport: 'imap.m1.websupport.sk',
+  // These providers assign a server per hosting account.
+  vedos: '',
+  webglobe: '',
+  generic: '',
 } as const
 export type ProviderPreset =
   keyof typeof passwordProviders | 'microsoftApp' | 'microsoftUser' | 'googleUser'

@@ -78,6 +78,7 @@
       "ldap": "LDAP"
     },
     "detail": {
+      "auditChanges": "Audit zmien",
       "backToList": "Späť na schránky",
       "loadFailed": "Schránku sa nepodarilo načítať.",
       "gone": "Táto schránka už neexistuje alebo už pre vás nie je dostupná."

@@ -32,17 +32,12 @@ test('US9 message audit details render a bidi recipient as visible plain text', 
   await expectAccessible()
 })
 
-test('US9 mailbox notification history is reachable from its host section', async ({
+test('US9 mailbox notification history is reachable from the mailbox audit log', async ({
   page,
   mockApi,
 }) => {
   await mockApi.use('quarantine-audit')
   await page.goto('mailboxes/alice@example.org')
-  await page
-    .locator('#section-mailbox')
-    .getByRole('link', { name: /History: Quarantine notifications/ })
-    .click()
-  await expect(page).toHaveURL(
-    /targetType=quarantineNotificationSettings&targetId=alice(?:@|%40)example.org$/,
-  )
+  await page.getByRole('link', { name: 'Change audit log', exact: true }).click()
+  await expect(page).toHaveURL(/audit-log\?targetId=alice(?:@|%40)example.org$/)
 })

@@ -372,6 +372,7 @@ useDataList('mailboxes-pages-mailboxes', undefined, () => ({
           <template #actions="{ mailbox }">
             <MailboxRowActions
               :mailbox="mailbox"
+              :groupware-enabled="capabilities.data.value?.groupwareEnabled === true"
               removable
               @remove="(item) => deletion.start(item)"
             />

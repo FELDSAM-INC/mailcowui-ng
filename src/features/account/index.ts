@@ -37,6 +37,12 @@ export const MailboxHomeCard = defineAsyncComponent(() =>
     loadFeatureMessages('account'),
   ]).then(([module]) => module),
 )
+export const WebmailAction = defineAsyncComponent(() =>
+  Promise.all([
+    import('./components/overview/WebmailAction.vue'),
+    loadFeatureMessages('account'),
+  ]).then(([module]) => module),
+)
 
 /** Loaded only after an eligible mailbox sign-in; account forms stay outside the sign-in shell. */
 export async function forwardAfterSignIn(context: LandingContext, queryClient: QueryClient) {

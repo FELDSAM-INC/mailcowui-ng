@@ -63,13 +63,15 @@ test.describe('feature 004 history', () => {
       [
         `mailboxes/${HISTORY_004.senderSettings.id}`,
         HISTORY_004.senderSettings,
-        'History: Allow to send as',
-        '#section-mailbox',
+        'Change audit log',
+        undefined,
       ],
     ] as const) {
       await openHistory(page, from, name, section)
       const url = new URL(page.url())
-      expect(url.searchParams.get('targetType')).toBe(target.type)
+      expect(url.searchParams.get('targetType')).toBe(
+        target === HISTORY_004.senderSettings ? null : target.type,
+      )
       expect(url.searchParams.get('targetId')).toBe(target.id)
     }
   })

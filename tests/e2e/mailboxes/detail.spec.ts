@@ -68,7 +68,7 @@ test.describe('the mailbox page', () => {
     // UI 006 makes the rate limit editable in its own section (tests/e2e/rate-limits).
     await expect(page.locator('#rate-limit')).toContainText('Disabled')
     await expect(
-      page.locator('header').getByRole('link', { name: 'History', exact: true }),
+      page.locator('header').getByRole('link', { name: 'Change audit log', exact: true }),
     ).toBeVisible()
     await expectAccessible()
     await expectNoHorizontalScroll()
@@ -86,7 +86,7 @@ test.describe('the mailbox page', () => {
     await expect(page.getByRole('link', { name: 'Back to the mailboxes' })).toBeVisible()
     await page.goto('mailboxes/nobody@a.example')
     await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'History' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Change audit log' })).toHaveCount(0)
     await expectAccessible()
   })
 

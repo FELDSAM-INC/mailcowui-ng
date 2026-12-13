@@ -120,10 +120,7 @@ describe('RateLimitSection', () => {
     expect(text).toContain('Disabled')
     expect(text).toContain('In effect: 100 msgs / hour (Domain)')
     expect(text).toContain('This rate limit is applied on the SASL login name')
-    const history = wrapper.get('a[href^="/audit-log"]')
-    expect(decodeURIComponent(history.attributes('href')!)).toBe(
-      '/audit-log?targetType=rateLimit&targetId=carol@example.org',
-    )
+    expect(wrapper.find('a[href^="/audit-log"]').exists()).toBe(false)
     await edit(wrapper)
     expect(wrapper.get('legend').text()).toBe('Rate limit')
     expect(wrapper.text()).toContain('This rate limit is applied on the SASL login name')

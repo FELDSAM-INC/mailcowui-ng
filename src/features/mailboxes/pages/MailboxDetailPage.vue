@@ -15,6 +15,7 @@ import { useI18n } from 'vue-i18n'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 
 import { SignInAsAction } from '@/features/acting'
+import { WebmailAction } from '@/features/account'
 import { isApiProblem, problemOf, queryKeys } from '@/api'
 import { useIdentityQuery } from '@/app/session/queries'
 import { canAccess } from '@/app/navigation/visibility'
@@ -200,9 +201,19 @@ const subtitle = computed(() => {
     <template v-if="!showOnly">
       <PageHeader :title="lt('edit.mailbox')" :description="subtitle">
         <template #actions>
-          <HistoryLink :target-id="mailbox.address" :allowed="historyAllowed" />
-          <div v-if="!editing" class="ms-auto">
+          <div class="ms-auto flex flex-wrap items-start gap-2">
+            <HistoryLink
+              :target-id="mailbox.address"
+              :allowed="historyAllowed"
+              :label="t('mailboxes.detail.auditChanges')"
+            />
+            <WebmailAction
+              v-if="!editing"
+              :mailbox="mailbox"
+              :enabled="capabilities?.groupwareEnabled === true"
+            />
             <SignInAsAction
+              v-if="!editing"
               :target="{ kind: 'mailboxUser', address: mailbox.address, domain: mailbox.domain }"
             />
           </div>

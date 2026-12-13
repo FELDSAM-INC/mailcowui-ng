@@ -81,11 +81,12 @@ describe('MailboxRowActions', () => {
   it('offers Edit and Remove in a menu named for the mailbox, with a stable dialog focus target', async () => {
     const [anna] = await mailboxes('anna@')
     const wrapper = mountWithApp(MailboxRowActions, {
-      props: { mailbox: anna!, removable: true },
+      props: { mailbox: anna!, removable: true, groupwareEnabled: true },
       attachTo: document.body,
       ...withRouter(),
     })
     await flushPromises()
+    await vi.waitFor(() => expect(wrapper.find('[data-row-action-trigger]').exists()).toBe(true))
     const trigger = wrapper.get('[data-row-action-trigger]')
     expect(trigger.attributes('aria-label')).toBe('Actions for anna@a.example')
     await trigger.trigger('keydown', { key: 'Enter' })

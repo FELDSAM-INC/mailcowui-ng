@@ -78,6 +78,7 @@
       "ldap": "LDAP"
     },
     "detail": {
+      "auditChanges": "Change audit log",
       "backToList": "Back to the mailboxes",
       "loadFailed": "The mailbox could not be loaded.",
       "gone": "This mailbox no longer exists or is no longer available to you."

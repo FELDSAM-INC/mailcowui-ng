@@ -287,7 +287,7 @@ const retryable = computed(
     >
       <template #header-actions>
         <HistoryLink
-          v-if="!editing"
+          v-if="!editing && kind !== 'mailbox'"
           :target-id="object"
           target-type="rateLimit"
           :allowed="historyAllowed"

@@ -10,6 +10,7 @@ import ConnectionTest from '@/features/identity-providers/provider/components/Co
 import MappingField from '@/features/identity-providers/provider/components/MappingField.vue'
 import ProviderSecretField from '@/features/identity-providers/provider/components/ProviderSecretField.vue'
 import { useConnectionTest } from '@/features/identity-providers/provider/composables/useConnectionTest'
+import * as providerApi from '@/features/identity-providers/provider/api'
 import type { ProviderInput } from '@/features/identity-providers/provider/form-model'
 import { i18n } from '@/i18n'
 import { liveMessages } from '@/shared/composables/useAnnouncer'
@@ -45,14 +46,25 @@ function withTest(limitMs?: number) {
 
 describe('useConnectionTest', () => {
   it('returns the result, ignores a second start, and reports no result after the limit', async () => {
-    const state = useScenario('idp-none')
-    const test = withTest(50)
+    useScenario('idp-none')
+    const test = withTest()
     expect(await test.run(candidate)).toBe('done')
     expect(test.result.value?.outcome).toBe('success')
-    state.identityProvider.connectionTest = { outcome: 'success', hang: true }
+    vi.useFakeTimers()
+    const transport = vi
+      .spyOn(providerApi, 'testIdentityProviderConnection')
+      .mockImplementationOnce(
+        (_settings, signal) =>
+          new Promise((_resolve, reject) => {
+            signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+          }),
+      )
     const running = test.run(candidate)
     expect(await test.run(candidate)).toBe('busy')
+    await vi.advanceTimersByTimeAsync(90_000)
     expect(await running).toBe('noResult')
+    expect(transport).toHaveBeenCalledTimes(1)
+    transport.mockRestore()
     expect(test.noResult.value).toBe(true)
     expect(test.running.value).toBe(false)
     test.reset()

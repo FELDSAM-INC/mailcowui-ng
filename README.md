@@ -20,6 +20,13 @@ assets stay under `/ng/`. Existing `/ng/` bookmarks and credential callbacks are
 in the browser before bootstrap, without an HTTP redirect carrying their credentials.
 The classic interface remains available at `/index.php` in this mode.
 
+The release and delete links of quarantine notification e-mails (`/qhandler/<action>/<secret>`)
+open a confirmation page of this app in both modes, without sign-in. Opening a link only shows
+the message's headers and the spam filter's verdict; the message is released or deleted when
+the visitor confirms. The secret leaves the address before the app starts and travels only in
+request bodies. `public/deployment.json` declares this with `quarantineNotificationLinks`,
+so the installation helper routes the links to the app only for images that have the page.
+
 This version requires mailcow 2026-11 with schema `02112026_1600`. Use the latest
 upstream patch release and update both addon images together.
 [Compatibility and upgrade guidance](https://github.com/FELDSAM-INC/mailcow-modern-ui/blob/main/docs/compatibility.md).

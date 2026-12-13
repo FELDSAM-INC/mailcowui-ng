@@ -1004,7 +1004,7 @@ this feature, with the reason).
 
 | Legacy element | Legacy behaviour | Status | Requirements |
 |---|---|---|---|
-| `/qhandler/release/<hash>`, `/qhandler/delete/<hash>`, Confirm, success text | Opens without sign-in | Dropped: stays in the legacy component (API 006 keeps the hash pages in php-fpm and never exposes the hash) | — |
+| `/qhandler/release/<hash>`, `/qhandler/delete/<hash>`, Confirm, success text | Opens without sign-in | Covered (amendment 2026-12-13, maintainer decision for v1.0.0; originally dropped): the links keep their addresses and open the app's confirmation page without sign-in (`QuarantineNotificationLinkPage`, API 006 `previewQuarantineLink` and `confirmQuarantineLink`). The hash leaves the address before the app starts and travels only in request bodies. Opening a link only previews; legacy's "Confirm" releases or deletes, then `quarantine.qhandler_success` is shown | — |
 
 #### User page: Spam filter and Settings tabs
 

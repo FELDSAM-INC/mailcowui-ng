@@ -255,7 +255,7 @@ jobs:
           curl -fsS http://127.0.0.1:8080/ng/api-keys | grep -q '<div id="app">'
           curl -fsS http://127.0.0.1:8080/domains | grep -q '<div id="app">'
           curl -fsS http://127.0.0.1:8080/ng/deployment.json \
-            | python3 -c 'import json, sys; manifest = json.load(sys.stdin); assert manifest["rootRoutingVersion"] == 1; assert set(manifest["supportedUiPaths"]) == {"/", "/ng/"}'
+            | python3 -c 'import json, sys; manifest = json.load(sys.stdin); assert manifest["rootRoutingVersion"] == 1; assert set(manifest["supportedUiPaths"]) == {"/", "/ng/"}; assert manifest["quarantineNotificationLinks"] is True'
           curl -fsSI http://127.0.0.1:8080/ng/ | grep -qi "^content-security-policy: default-src 'none'"
           # Credential routes serve the app and CSP without recording any part of the request.
           for path in /ng/sso/return /ng/sso/return/ /sso/return /sso/return/ \

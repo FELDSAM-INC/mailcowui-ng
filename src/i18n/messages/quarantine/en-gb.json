@@ -29,6 +29,13 @@
     },
     "download": {
       "virusWarning": "This message contains a virus. The file may harm your device."
+    },
+    "link": {
+      "unavailable": "This link is invalid or no longer available. Open the link in the notification e-mail again.",
+      "deleteHint": "The message will be permanently deleted.",
+      "releaseHint": "The message will be delivered to the recipient's mailbox. The spam filter learns nothing from it.",
+      "refused": "The mail server refused the message, so it was not released. It stays in the quarantine.",
+      "busy": "Another action is in progress for this message. Try again in a few seconds."
     }
   }
 }

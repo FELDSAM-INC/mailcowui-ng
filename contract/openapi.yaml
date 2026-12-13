@@ -2123,7 +2123,9 @@ paths:
         A username shared by administrator and mailbox accounts is refused with `forbidden`.
 
         Needs a full session, or a session restricted only by `secondFactorSetup`, which the
-        registration lifts immediately. Not available to API keys or during a pending sign-in.
+        registration lifts immediately. Both issuing options and completing enrollment require a
+        sign-in within the preceding five minutes. An older session receives `401 sign-in-expired`.
+        Not available to API keys or during a pending sign-in.
       security:
         - sessionCookie: []
           csrfToken: []
@@ -11566,6 +11568,109 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /quarantine-links/preview:
+    post:
+      operationId: previewQuarantineLink
+      tags:
+        - Quarantine
+      summary: Read the message metadata for a notification link
+      description: |
+        The confirmation screen of a quarantine notification link (legacy `qhandler.php`). The secret of
+        the email's link is sent in the JSON body, never in the address, and is the only credential: the
+        operation works signed in or not, and needs the browser session's anti-forgery token like every
+        session request. API keys are refused (`403 session-required`).
+
+        Read-only: nothing is released, deleted, learned or marked. The answer holds the message's
+        headers and the spam filter's verdict, never its body or attachments. The link works only while
+        its recipient is a mailbox with the quarantine permission; otherwise, and for an unknown or
+        used link, the answer is `404` without telling why.
+
+        Previews and confirmations together are limited to 60 a minute per client address (`429`).
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuarantineLinkRequest'
+      responses:
+        '200':
+          description: Metadata for the confirmation screen, sent with `Cache-Control` `private, no-store`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/QuarantineLinkPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /quarantine-links/confirmation:
+    post:
+      operationId: confirmQuarantineLink
+      tags:
+        - Quarantine
+      summary: Confirm a notification link action
+      description: |
+        Releases or deletes the one item of a quarantine notification link after the recipient confirmed
+        it (legacy `qhandler.php`). The secret of the email's link is sent in the JSON body, never in the
+        address, and is the only credential: the operation works signed in or not, and needs the browser
+        session's anti-forgery token like every session request. API keys are refused
+        (`403 session-required`).
+
+        The recipient's mailbox and its quarantine permission are checked again while the item is locked;
+        otherwise, and for an unknown or used link, the answer is `404` without telling why. `release`
+        delivers the message in the configured release format and removes the item; nothing is learned.
+        `delete` removes the item. Both are audited without an actor (`notificationLink` in the record's
+        details). A link works once: afterwards the item is gone.
+
+        Previews and confirmations together are limited to 60 a minute per client address (`429`).
+      security:
+        - sessionCookie: []
+          csrfToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuarantineLinkRequest'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/QuarantineLinkConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/QuarantineLinkTemporaryFailure'
   /quarantine:
     get:
       operationId: listQuarantineItems
@@ -27079,7 +27184,7 @@ components:
     IdentityProviderGenericOidcInput:
       description: |
         Whole generic OIDC configuration. `clientSecret` is required when no generic OIDC configuration
-        is stored and when `tokenEndpoint` differs from the stored one (rule code `secretRequired`);
+        is stored and when `tokenEndpoint` or `userInfoEndpoint` changes (rule code `secretRequired`);
         otherwise an omitted secret keeps the stored one.
       allOf:
         - $ref: '#/components/schemas/IdentityProviderCommonInput'
@@ -32078,6 +32183,44 @@ components:
                   examples:
                     - 10
             - type: 'null'
+    QuarantineLinkRequest:
+      type: object
+      description: |
+        The link of a quarantine notification email (`/qhandler/<action>/<secret>`), sent in the body so
+        that the secret never appears in an address or a log.
+      required:
+        - token
+        - action
+      properties:
+        token:
+          type: string
+          description: The link's secret, 64 lower-case hexadecimal characters. Never returned or logged.
+          pattern: ^[a-f0-9]{64}$
+          writeOnly: true
+        action:
+          type: string
+          description: The link's action. A preview shows the same data for both.
+          enum:
+            - release
+            - delete
+    QuarantineRecipient:
+      type: object
+      description: A recipient of the quarantined message.
+      required:
+        - address
+        - source
+      properties:
+        address:
+          type: string
+          description: E-mail address. Only syntactically valid addresses are listed, as in legacy.
+        source:
+          type: string
+          description: Where the address comes from. `envelope` is the item's recipient mailbox.
+          enum:
+            - to
+            - cc
+            - bcc
+            - envelope
     QuarantineItemAction:
       type: string
       description: |
@@ -32091,6 +32234,77 @@ components:
         - junk
         - subjectRewritten
         - other
+    QuarantineSymbol:
+      type: object
+      description: One symbol of the spam filter's result, as recorded with the item.
+      required:
+        - name
+        - score
+        - options
+      properties:
+        name:
+          type: string
+          examples:
+            - BAYES_SPAM
+            - VIRUS_FOUND
+        score:
+          type: number
+          description: The symbol's score contribution (0 when none was recorded).
+        options:
+          type: array
+          description: The symbol's options, for example the matched URL or virus name. Empty when none.
+          items:
+            type: string
+    QuarantineLinkPreview:
+      type: object
+      description: |
+        What the confirmation screen of a notification link shows: the message's headers and the spam
+        filter's verdict. Never the body, attachments, the client address or the link's secret.
+      additionalProperties: false
+      required:
+        - subject
+        - headerFrom
+        - sender
+        - recipients
+        - score
+        - action
+        - filterAction
+        - symbols
+        - fuzzyHashes
+      properties:
+        subject:
+          type: string
+          description: The Subject header, or the stored subject when the headers cannot be parsed. May be empty.
+        headerFrom:
+          type: string
+          description: The From header. Empty when the headers cannot be parsed.
+        sender:
+          type: string
+          description: The stored envelope sender.
+        recipients:
+          type: array
+          description: The To, Cc and Bcc addresses, then the item's recipient mailbox (`envelope`).
+          items:
+            $ref: '#/components/schemas/QuarantineRecipient'
+        score:
+          type:
+            - number
+            - 'null'
+          description: The spam score.
+        action:
+          $ref: '#/components/schemas/QuarantineItemAction'
+        filterAction:
+          type: string
+          maxLength: 20
+          description: The stored action verbatim, for example `reject` or `add header`.
+        symbols:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuarantineSymbol'
+        fuzzyHashes:
+          type: array
+          items:
+            type: string
     QuarantineItem:
       type: object
       description: |
@@ -32726,45 +32940,6 @@ components:
                     type: string
                   action:
                     type: string
-    QuarantineSymbol:
-      type: object
-      description: One symbol of the spam filter's result, as recorded with the item.
-      required:
-        - name
-        - score
-        - options
-      properties:
-        name:
-          type: string
-          examples:
-            - BAYES_SPAM
-            - VIRUS_FOUND
-        score:
-          type: number
-          description: The symbol's score contribution (0 when none was recorded).
-        options:
-          type: array
-          description: The symbol's options, for example the matched URL or virus name. Empty when none.
-          items:
-            type: string
-    QuarantineRecipient:
-      type: object
-      description: A recipient of the quarantined message.
-      required:
-        - address
-        - source
-      properties:
-        address:
-          type: string
-          description: E-mail address. Only syntactically valid addresses are listed, as in legacy.
-        source:
-          type: string
-          description: Where the address comes from. `envelope` is the item's recipient mailbox.
-          enum:
-            - to
-            - cc
-            - bcc
-            - envelope
     QuarantineAttachment:
       type: object
       description: |
@@ -40963,6 +41138,66 @@ components:
             properties:
               data:
                 $ref: '#/components/schemas/RoutingCapabilities'
+    QuarantineLinkConflict:
+      description: |
+        The item's state does not permit the confirmation. Possible types:
+        - `/api/v2/problems/quarantine-item-busy`: another request is releasing, learning or deleting the
+          item right now. Nothing changed. Retry after `Retry-After` seconds: the item is then gone
+          (`404`) or available again.
+        - `/api/v2/problems/quarantine-delivery-refused`: the mail server permanently refused the
+          released message. The item is kept. Unlike the signed-in release, this public operation never
+          returns the mail server's answer.
+      headers:
+        Retry-After:
+          description: Present for `quarantine-item-busy` (5 seconds).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            busy:
+              value:
+                type: /api/v2/problems/quarantine-item-busy
+                title: Quarantine item is being processed
+                status: 409
+                detail: Another request is processing this item.
+                requestId: 4bf92f3577b34da6a3ce929d0e0e4736
+            deliveryRefused:
+              value:
+                type: /api/v2/problems/quarantine-delivery-refused
+                title: Delivery refused
+                status: 409
+                detail: The mail server refused the released message. The item was kept.
+                requestId: 4bf92f3577b34da6a3ce929d0e0e4736
+    QuarantineLinkTemporaryFailure:
+      description: |
+        A service the confirmation needs is temporarily unavailable (type
+        `/api/v2/problems/temporary-failure`): the mail server could not be reached or answered
+        temporarily, or the item could not be locked. The item is kept. This public operation names no
+        dependency. Retry after `Retry-After` seconds.
+      headers:
+        Retry-After:
+          description: Seconds after which the request may be retried.
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            temporaryFailure:
+              value:
+                type: /api/v2/problems/temporary-failure
+                title: Temporary failure
+                status: 503
+                detail: A service the request needs is temporarily unavailable.
+                requestId: 4bf92f3577b34da6a3ce929d0e0e4736
     QuarantineItemListResponse:
       description: Quarantine items matching the filters.
       content:

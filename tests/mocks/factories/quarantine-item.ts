@@ -100,6 +100,14 @@ export function quarantineItemEtag(item: MockQuarantineItem): string {
   return `"q${createHash('sha256').update(key).digest('hex').slice(0, 23)}"`
 }
 
+/**
+ * The secret of the item's notification links, as mailcow derives it:
+ * `SHA2(CONCAT(id, qid), 256)`.
+ */
+export function quarantineLinkToken(item: Pick<MockQuarantineItem, 'id' | 'queueId'>): string {
+  return createHash('sha256').update(`${item.id}${item.queueId}`).digest('hex')
+}
+
 export function quarantineItemView(item: MockQuarantineItem): QuarantineItem {
   return {
     id: item.id,

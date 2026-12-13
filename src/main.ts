@@ -20,6 +20,7 @@ import { installSession } from './app/session'
 import { i18n } from './i18n'
 import { createAppChannel } from './shared/platform/broadcast'
 import { normalizeAppLocation } from './shared/platform/app-base'
+import { captureQuarantineLink } from './shared/platform/quarantine-link'
 
 async function start() {
   const router = createAppRouter()
@@ -43,8 +44,9 @@ async function start() {
   app.mount('#app')
 }
 
-// UI 012 (research R5): the single sign-on return's code and state leave the address before the
-// router and the bootstrap send any request.
+// A quarantine notification link's secret, then (UI 012, research R5) the single sign-on return's
+// code and state, leave the address before the router and the bootstrap send any request.
+captureQuarantineLink()
 normalizeAppLocation()
 captureSingleSignOnReturn()
 captureSyncSourceReturn()

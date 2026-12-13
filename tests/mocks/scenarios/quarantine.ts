@@ -384,6 +384,17 @@ export const quarantineScenarios: Record<string, ScenarioDefinition> = {
       state.quarantine.items.find((item) => item.id === 1)!.inject = { busy: { then: 'gone' } }
     },
   },
+  'quarantine-notification-link': {
+    description:
+      "A signed-out visitor and alice's 30 items, each reachable through the link of its notification e-mail (`quarantineLinkToken`): item 1 is being processed by another request once, item 2's release is refused by the mail server, item 3's mail server is unavailable (legacy `qhandler.php`).",
+    setup: (state) => {
+      setupQuarantineWorld(state)
+      const item = (id: number) => state.quarantine.items.find((entry) => entry.id === id)!
+      item(1).inject = { busy: { then: 'available' } }
+      item(2).inject = { deliveryRefused: {} }
+      item(3).inject = { temporaryFailure: { dependency: 'mailServer', step: 'delivery' } }
+    },
+  },
   'quarantine-low-bulk-limit': {
     description: 'The administrator with 250 items and a bulk limit of 10 (US2-AS4).',
     overrides: { signedInAs: 'admin', quarantine: { capabilities: { bulkLimit: 10 } } },

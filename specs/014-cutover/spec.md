@@ -104,8 +104,9 @@ Terms used in this specification:
   client setup guide are in scope of API and UI feature 005, so the app replaces the classic profile
   sign-in; `/mobileconfig.php` stays because the classic flow and external links still use it.)
 - Q: How are links in e-mails already sent, and links held by external systems, handled? → A:
-  Quarantine quick release and delete links (`/qhandler/…`) are never redirected and keep working in
-  the classic interface. Password reset links (`/reset-password?token=…`) and domain-administrator
+  Quarantine quick release and delete links (`/qhandler/…`) are never redirected and keep working
+  (amendment 2026-12-13: since v1.0.0 the outer proxy serves them the app's confirmation page at
+  the same address, UI 006; with an older app image they keep opening the classic interface). Password reset links (`/reset-password?token=…`) and domain-administrator
   single sign-on links (`?sso_token=…`) are redirected to the app's reset screen and one-time
   sign-in landing, with the token carried over. (agent decision: API feature 006 keeps the hash
   pages in the legacy container and never exposes the hash; API features 005 and 007 share reset and

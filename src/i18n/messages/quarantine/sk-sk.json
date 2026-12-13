@@ -29,6 +29,13 @@
     },
     "download": {
       "virusWarning": "Táto správa obsahuje vírus. Súbor môže poškodiť vaše zariadenie."
+    },
+    "link": {
+      "unavailable": "Odkaz je neplatný alebo už nie je dostupný. Otvorte znova odkaz v e-maile s upozornením.",
+      "deleteHint": "Správa bude natrvalo zmazaná.",
+      "releaseHint": "Správa bude doručená do schránky príjemcu. Spamový filter sa z nej nič nenaučí.",
+      "refused": "Poštový server správu odmietol, preto nebola uvoľnená. Zostáva v karanténe.",
+      "busy": "S touto správou práve prebieha iná akcia. Skúste to znova o niekoľko sekúnd."
     }
   }
 }

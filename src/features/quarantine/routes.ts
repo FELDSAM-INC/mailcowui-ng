@@ -13,6 +13,12 @@ export function page<T>(load: () => Promise<T>): () => Promise<T> {
 }
 
 export const quarantineRoutes: RouteRecordRaw[] = [
+  {
+    path: '/quarantine/notification',
+    name: 'quarantine-notification-link',
+    component: page(() => import('./pages/QuarantineNotificationLinkPage.vue')),
+    meta: { layout: 'auth', public: true, titleKey: legacy('header.quarantine') },
+  },
   // US1, US2: the quarantine list of the caller's scope (the classic `quarantine.php`).
   {
     path: '/quarantine',

@@ -68,6 +68,7 @@ import { passkeyHandlers } from './passkeys'
 import { passwordPolicyHandlers } from './password-policy'
 import { publicConfigHandlers } from './public-config'
 import { quarantineHandlers } from './quarantine'
+import { quarantineLinkHandlers } from './quarantine-links'
 import { rateLimitHandlers } from './rate-limits'
 import { resourceHandlers } from './resources'
 import { selfServiceHandlers } from './self-service'
@@ -149,6 +150,7 @@ export const areaHandlers: RequestHandler[] = [
   ...rateLimitBucketHandlers,
   // UI 006: one module per contract module (research R28).
   ...quarantineHandlers,
+  ...quarantineLinkHandlers,
   ...spamPolicyHandlers,
   ...rateLimitHandlers,
   // UI 005: one module per area under ./self-service/.

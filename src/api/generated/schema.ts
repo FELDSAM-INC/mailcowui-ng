@@ -5333,7 +5333,9 @@ export interface paths {
          *     A username shared by administrator and mailbox accounts is refused with `forbidden`.
          *
          *     Needs a full session, or a session restricted only by `secondFactorSetup`, which the
-         *     registration lifts immediately. Not available to API keys or during a pending sign-in.
+         *     registration lifts immediately. Both issuing options and completing enrollment require a
+         *     sign-in within the preceding five minutes. An older session receives `401 sign-in-expired`.
+         *     Not available to API keys or during a pending sign-in.
          */
         post: operations["registerPasskey"];
         delete?: never;
@@ -6187,6 +6189,68 @@ export interface paths {
         get: operations["listQuarantineItems"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quarantine-links/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a notification link action
+         * @description Releases or deletes the one item of a quarantine notification link after the recipient confirmed
+         *     it (legacy `qhandler.php`). The secret of the email's link is sent in the JSON body, never in the
+         *     address, and is the only credential: the operation works signed in or not, and needs the browser
+         *     session's anti-forgery token like every session request. API keys are refused
+         *     (`403 session-required`).
+         *
+         *     The recipient's mailbox and its quarantine permission are checked again while the item is locked;
+         *     otherwise, and for an unknown or used link, the answer is `404` without telling why. `release`
+         *     delivers the message in the configured release format and removes the item; nothing is learned.
+         *     `delete` removes the item. Both are audited without an actor (`notificationLink` in the record's
+         *     details). A link works once: afterwards the item is gone.
+         *
+         *     Previews and confirmations together are limited to 60 a minute per client address (`429`).
+         */
+        post: operations["confirmQuarantineLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quarantine-links/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the message metadata for a notification link
+         * @description The confirmation screen of a quarantine notification link (legacy `qhandler.php`). The secret of
+         *     the email's link is sent in the JSON body, never in the address, and is the only credential: the
+         *     operation works signed in or not, and needs the browser session's anti-forgery token like every
+         *     session request. API keys are refused (`403 session-required`).
+         *
+         *     Read-only: nothing is released, deleted, learned or marked. The answer holds the message's
+         *     headers and the spam filter's verdict, never its body or attachments. The link works only while
+         *     its recipient is a mailbox with the quarantine permission; otherwise, and for an unknown or
+         *     used link, the answer is `404` without telling why.
+         *
+         *     Previews and confirmations together are limited to 60 a minute per client address (`429`).
+         */
+        post: operations["previewQuarantineLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12315,7 +12379,7 @@ export interface components {
         };
         /**
          * @description Whole generic OIDC configuration. `clientSecret` is required when no generic OIDC configuration
-         *     is stored and when `tokenEndpoint` differs from the stored one (rule code `secretRequired`);
+         *     is stored and when `tokenEndpoint` or `userInfoEndpoint` changes (rule code `secretRequired`);
          *     otherwise an omitted secret keeps the stored one.
          */
         IdentityProviderGenericOidcInput: components["schemas"]["IdentityProviderCommonInput"] & components["schemas"]["IdentityProviderReturnUrlsInput"] & {
@@ -16429,6 +16493,40 @@ export interface components {
             sourceAddress: string | null;
             /** @description The filter's symbols, in stored order. */
             symbols: components["schemas"]["QuarantineSymbol"][];
+        };
+        /**
+         * @description What the confirmation screen of a notification link shows: the message's headers and the spam
+         *     filter's verdict. Never the body, attachments, the client address or the link's secret.
+         */
+        QuarantineLinkPreview: {
+            action: components["schemas"]["QuarantineItemAction"];
+            /** @description The stored action verbatim, for example `reject` or `add header`. */
+            filterAction: string;
+            fuzzyHashes: string[];
+            /** @description The From header. Empty when the headers cannot be parsed. */
+            headerFrom: string;
+            /** @description The To, Cc and Bcc addresses, then the item's recipient mailbox (`envelope`). */
+            recipients: components["schemas"]["QuarantineRecipient"][];
+            /** @description The spam score. */
+            score: number | null;
+            /** @description The stored envelope sender. */
+            sender: string;
+            /** @description The Subject header, or the stored subject when the headers cannot be parsed. May be empty. */
+            subject: string;
+            symbols: components["schemas"]["QuarantineSymbol"][];
+        };
+        /**
+         * @description The link of a quarantine notification email (`/qhandler/<action>/<secret>`), sent in the body so
+         *     that the secret never appears in an address or a log.
+         */
+        QuarantineLinkRequest: {
+            /**
+             * @description The link's action. A preview shows the same data for both.
+             * @enum {string}
+             */
+            action: "release" | "delete";
+            /** @description The link's secret, 64 lower-case hexadecimal characters. Never returned or logged. */
+            token: $Write<string>;
         };
         /**
          * @description Content parsed from the stored message. HTML is never returned: the HTML part is converted to
@@ -22639,6 +22737,41 @@ export interface components {
             };
         };
         /**
+         * @description The item's state does not permit the confirmation. Possible types:
+         *     - `/api/v2/problems/quarantine-item-busy`: another request is releasing, learning or deleting the
+         *       item right now. Nothing changed. Retry after `Retry-After` seconds: the item is then gone
+         *       (`404`) or available again.
+         *     - `/api/v2/problems/quarantine-delivery-refused`: the mail server permanently refused the
+         *       released message. The item is kept. Unlike the signed-in release, this public operation never
+         *       returns the mail server's answer.
+         */
+        QuarantineLinkConflict: {
+            headers: {
+                /** @description Present for `quarantine-item-busy` (5 seconds). */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description A service the confirmation needs is temporarily unavailable (type
+         *     `/api/v2/problems/temporary-failure`): the mail server could not be reached or answered
+         *     temporarily, or the item could not be locked. The item is kept. This public operation names no
+         *     dependency. Retry after `Retry-After` seconds.
+         */
+        QuarantineLinkTemporaryFailure: {
+            headers: {
+                /** @description Seconds after which the request may be retried. */
+                "Retry-After": number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
          * @description The stored message as an e-mail file. The file name is derived from the subject as legacy does
          *     (tags and unsafe characters removed, at most 30 characters) with the extension `.eml`, or from the
          *     queue identifier when the subject is empty. Browsers save it; it is never displayed or run in the
@@ -24723,6 +24856,8 @@ export type QuarantineDeliveryRefusedProblem = components['schemas']['Quarantine
 export type QuarantineItem = components['schemas']['QuarantineItem'];
 export type QuarantineItemAction = components['schemas']['QuarantineItemAction'];
 export type QuarantineItemDetails = components['schemas']['QuarantineItemDetails'];
+export type QuarantineLinkPreview = components['schemas']['QuarantineLinkPreview'];
+export type QuarantineLinkRequest = components['schemas']['QuarantineLinkRequest'];
 export type QuarantineMessageContent = components['schemas']['QuarantineMessageContent'];
 export type QuarantineMessageTooLargeProblem = components['schemas']['QuarantineMessageTooLargeProblem'];
 export type QuarantineNotificationAttributeNotPermittedProblem = components['schemas']['QuarantineNotificationAttributeNotPermittedProblem'];
@@ -25092,6 +25227,8 @@ export type ResponseQuarantineCapabilitiesResponse = components['responses']['Qu
 export type ResponseQuarantineConflict = components['responses']['QuarantineConflict'];
 export type ResponseQuarantineItemListResponse = components['responses']['QuarantineItemListResponse'];
 export type ResponseQuarantineItemResponse = components['responses']['QuarantineItemResponse'];
+export type ResponseQuarantineLinkConflict = components['responses']['QuarantineLinkConflict'];
+export type ResponseQuarantineLinkTemporaryFailure = components['responses']['QuarantineLinkTemporaryFailure'];
 export type ResponseQuarantineMessageDownload = components['responses']['QuarantineMessageDownload'];
 export type ResponseQuarantineNotificationSettingsResponse = components['responses']['QuarantineNotificationSettingsResponse'];
 export type ResponseQuarantineSettingsResponse = components['responses']['QuarantineSettingsResponse'];
@@ -33770,6 +33907,64 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    confirmQuarantineLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarantineLinkRequest"];
+            };
+        };
+        responses: {
+            204: components["responses"]["NoContent"];
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["QuarantineLinkConflict"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["QuarantineLinkTemporaryFailure"];
+        };
+    };
+    previewQuarantineLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarantineLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Metadata for the confirmation screen, sent with `Cache-Control` `private, no-store`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["QuarantineLinkPreview"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     applyQuarantineNotificationBulkAction: {
         parameters: {
             query?: never;
@@ -37506,6 +37701,7 @@ export const quarantineBulkActionRequestActionValues: ReadonlyArray<FlattenedDee
 export const quarantineCapabilitiesRateLimitFramesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["QuarantineCapabilities"]["rateLimit"]["frames"]> = ["second", "minute", "hour", "day"];
 export const quarantineItemActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["QuarantineItemAction"]> = ["rejected", "junk", "subjectRewritten", "other"];
 export const quarantineItemDetailsContentStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["QuarantineItemDetails"]["contentStatus"]> = ["available", "tooLarge", "missing"];
+export const quarantineLinkRequestActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["QuarantineLinkRequest"]["action"]> = ["release", "delete"];
 export const quarantineNotificationAttributeNotPermittedProblemAttributesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["QuarantineNotificationAttributeNotPermittedProblem"]["attributes"]> = ["frequency", "category"];
 export const quarantineNotificationAttributeNotPermittedProblemRequiredFlagsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["QuarantineNotificationAttributeNotPermittedProblem"]["requiredFlags"][string]> = ["quarantineNotification", "quarantineCategory"];
 export const quarantineNotificationCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["QuarantineNotificationCategory"]> = ["rejected", "junk", "all"];

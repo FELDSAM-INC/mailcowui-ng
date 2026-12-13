@@ -11,6 +11,15 @@ The HTML declares `no-referrer` before all resource hints and scripts, protectin
 query credentials even without the supported outer mailcow proxy's referrer policy. Browser
 regression checks cover initial asset preloads and bootstrap API requests on a reset link.
 
+Quarantine notification links (`/qhandler/<action>/<secret>`) are the app's only page that
+changes mailcow data without sign-in; the link's holder is the authorised party, as in the classic
+interface. The entry module takes the secret out of the address before the router, the bootstrap
+or any request runs, holds it in memory for one page visit and sends it only in the JSON body of
+the API's preview and confirmation operations. Opening a link only previews: the message is
+released or deleted when the visitor presses Confirm. Unit and browser tests check that a link's
+load sends no confirmation, that the secret is absent from the address, the history state, the
+document, every request URL and every `Referer`, and that a reload asks the server nothing.
+
 These checks complement Codex Security and manual review. They do not certify that the application
 is secure. Scanner configuration and tool versions are reviewed code.
 

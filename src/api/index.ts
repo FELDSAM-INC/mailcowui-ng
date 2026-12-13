@@ -535,6 +535,7 @@ export type {
   QuarantineItem,
   QuarantineItemAction,
   QuarantineItemDetails,
+  QuarantineLinkPreview,
   QuarantineMessageContent,
   QuarantineMessageTooLargeProblem,
   QuarantineNotificationAttributeNotPermittedProblem,

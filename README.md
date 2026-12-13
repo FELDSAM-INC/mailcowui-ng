@@ -20,7 +20,7 @@ assets stay under `/ng/`. Existing `/ng/` bookmarks and credential callbacks are
 in the browser before bootstrap, without an HTTP redirect carrying their credentials.
 The classic interface remains available at `/index.php` in this mode.
 
-Community Preview 7 requires mailcow 2026-11 with schema `02112026_1600`. Use the latest
+This version requires mailcow 2026-11 with schema `02112026_1600`. Use the latest
 upstream patch release and update both addon images together.
 [Compatibility and upgrade guidance](https://github.com/FELDSAM-INC/mailcow-modern-ui/blob/main/docs/compatibility.md).
 

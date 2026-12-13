@@ -1,6 +1,6 @@
 // The mailbox page (UI 003 T051, T058 under the forms rule): the heading with the address, the
 // usage figures, the sections in legacy order, a section opened by `?edit=`, the canonical address,
-// "not found" with the way back, the History link for administrators only, and the load error.
+// "not found" with the way back, the audit link for administrators only, and the load error.
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -51,7 +51,7 @@ describe('MailboxDetailPage', () => {
     })
   })
 
-  it('shows the heading, the usage, the sections in legacy order and History for administrators', async () => {
+  it('shows the heading, the usage, the sections in legacy order and one audit link for administrators', async () => {
     useScenario('admin-edit')
     const { wrapper } = await mountAt('/mailboxes/anna@a.example')
     await vi.waitFor(() => expect(wrapper.text()).toContain('Edit mailbox'))
@@ -70,7 +70,9 @@ describe('MailboxDetailPage', () => {
       'section-rate-limit',
       'section-rename',
     ])
-    expect(wrapper.findAll('a').some((link) => link.text() === 'History')).toBe(true)
+    const auditLinks = wrapper.findAll('a[href*="audit-log"]')
+    expect(auditLinks).toHaveLength(1)
+    expect(auditLinks[0]!.text()).toBe('Change audit log')
   })
 
   it('opens the section named by ?edit= and replaces another spelling of the address', async () => {
@@ -87,11 +89,12 @@ describe('MailboxDetailPage', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.query.edit).toBeUndefined())
   })
 
-  it('shows "not found" with the way back for a mailbox outside the scope, without History', async () => {
+  it('shows "not found" with the way back for a mailbox outside the scope, without an audit link', async () => {
     useScenario('domain-admin-edit')
     const { wrapper } = await mountAt('/mailboxes/eve@b.example')
     await vi.waitFor(() => expect(wrapper.text()).toContain('Page not found'))
     expect(wrapper.text()).toContain('Back to the mailboxes')
+    expect(wrapper.find('a[href*="audit-log"]').exists()).toBe(false)
   })
 
   it('offers a retry when the mailbox cannot be loaded', async () => {

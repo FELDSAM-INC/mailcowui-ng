@@ -19,7 +19,7 @@ test('US12 mailbox history includes password and app password changes with safe 
   const header = page
     .locator('header')
     .filter({ has: page.getByRole('heading', { level: 1, name: 'Edit mailbox' }) })
-  await header.getByRole('link', { name: 'History', exact: true }).click()
+  await header.getByRole('link', { name: 'Change audit log', exact: true }).click()
   await expect(page).toHaveURL(/\/audit-log\?targetId=anna(?:@|%40)example.org$/)
   await expect(records(page)).toHaveCount(24)
   const password = records(page).filter({ hasText: 'Own password changed' }).first()
@@ -80,13 +80,13 @@ test('US12 domain administrators and mailbox users see no History action', async
   ]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'History', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('main').locator('a[href*="audit-log"]')).toHaveCount(0)
   }
   await mockApi.use('audit-self-service', { signedInAs: 'anna@example.org' })
   for (const path of ['account/app-passwords/2', 'account/temporary-aliases']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'History', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('main').locator('a[href*="audit-log"]')).toHaveCount(0)
   }
 })
 
@@ -106,7 +106,7 @@ test('US12 both filter detail routes use the owning mailbox in administrator-onl
   for (const path of ['mailboxes/anna@example.org/filters/1', 'filters/1']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'History', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('main').locator('a[href*="audit-log"]')).toHaveCount(0)
   }
 })
 

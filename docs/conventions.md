@@ -169,8 +169,13 @@ to every feature. A plan's "Deviations needing a decision" entry that matches on
 it.
 
 - **Follow the legacy form** for structure and controls:
-  - quotas in MiB with "0 = ∞", as legacy enters them, replacing UI 002's unit select and
-    "Unlimited" switch;
+  - quotas in MiB with "0 = ∞", as legacy enters them, replacing UI 002's "Unlimited" switch.
+    The forms hold, check and send whole MiB. Since 2026-12-13 (owner request) the field offers
+    the unit, MiB or GiB (`MebibyteInput`, `src/shared/utils/mebibytes.ts`): a value of 1 GiB or
+    more that is round in GiB (a multiple of 128 MiB) starts in GiB, anything else in MiB, and
+    the other unit is one choice away. In GiB the field says what the entry is in MiB, and the
+    label names the unit in use: mailcow's own label in MiB, its unit replaced in GiB. Messages
+    and the "max." badge stay in MiB, as legacy words them;
   - durations in legacy's units;
   - **except the domain's "Default mailbox quota"** (`add.mailbox_quota_def`,
     `edit.mailbox_quota_def`, list column `mailbox_defquota`; API `defaultMailboxQuota`). The owner

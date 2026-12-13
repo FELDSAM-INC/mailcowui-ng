@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../fixtures/test'
 import { isMobile, listReady } from './helpers'
+import { setUnit, sizeField } from '../fixtures/size-field'
 
 const MIB = 1024 ** 2
 const GIB = 1024 * MIB
@@ -44,8 +45,10 @@ test.describe('add a domain', () => {
     await expect(field(page, 'Max. possible aliases')).toHaveValue('400')
     await expect(field(page, 'Max. possible mailboxes')).toHaveValue('10')
     await expect(field(page, 'Default mailbox quota')).toHaveCount(0)
-    await expect(field(page, 'Max. quota per mailbox (MiB)')).toHaveValue('10240')
-    await expect(field(page, 'Total domain quota (MiB)')).toHaveValue('10240')
+    // The defaults are a round 10 GiB: the quotas start in GiB and say what that is in MiB.
+    await expect(field(page, 'Max. quota per mailbox (GiB)')).toHaveValue('10')
+    await expect(field(page, 'Total domain quota (GiB)')).toHaveValue('10')
+    await expect(page.locator('#create-domainQuota-mib')).toHaveText('= 10,240 MiB')
     await expect(page.getByRole('checkbox', { name: 'Global Address List' })).toBeChecked()
     await expect(page.getByRole('checkbox', { name: 'Active' })).toBeChecked()
     await expect(page.getByPlaceholder('Disabled')).toHaveValue('')
@@ -136,7 +139,7 @@ test.describe('add a domain', () => {
     await mockApi.use('domain-create')
     await openCreate(page)
     await name(page).fill('bad_name')
-    await field(page, 'Max. quota per mailbox (MiB)').fill('20480')
+    await (await setUnit(sizeField(page, 'Max. quota per mailbox'), 'MiB')).fill('20480')
     await page.getByPlaceholder('Disabled').fill('0')
     await addOnly(page)
     await expect(page.locator('#create-name-error')).toContainText(
@@ -308,9 +311,13 @@ test.describe('add a domain', () => {
   test('FR-069 FR-070 numeric keypads for limits and quotas', async ({ page, mockApi }) => {
     await mockApi.use('domain-create')
     await openCreate(page)
-    for (const label of ['Max. possible mailboxes', 'Total domain quota (MiB)']) {
-      await expect(field(page, label)).toHaveAttribute('inputmode', 'numeric')
-    }
+    await expect(field(page, 'Max. possible mailboxes')).toHaveAttribute('inputmode', 'numeric')
+    // A quota takes decimals in GiB and whole numbers in MiB.
+    const quota = sizeField(page, 'Total domain quota')
+    await expect(quota).toHaveAttribute('inputmode', 'decimal')
+    await setUnit(quota, 'MiB')
+    await expect(quota).toHaveAttribute('inputmode', 'numeric')
+    await expect(quota).toHaveValue('10240')
     await expect(name(page)).toHaveAttribute('autocapitalize', 'none')
   })
 

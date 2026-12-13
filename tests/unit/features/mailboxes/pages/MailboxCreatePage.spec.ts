@@ -167,8 +167,12 @@ describe('MailboxCreatePage', () => {
       'Password',
     ])
     await vi.waitFor(() =>
-      expect((wrapper.get('#mailbox-add-quota').element as HTMLInputElement).value).toBe('5120'),
+      expect((wrapper.get('#mailbox-add-quota').element as HTMLInputElement).value).toBe('5'),
     )
+    // 5,120 MiB is a round 5 GiB: the field starts in GiB and says what that is in MiB.
+    expect(wrapper.get<HTMLSelectElement>('#mailbox-add-quota-unit').element.value).toBe('GiB')
+    expect(wrapper.text()).toContain('Quota (GiB)')
+    expect(wrapper.text()).toContain('= 5,120 MiB')
     expect(wrapper.text()).toContain('max. 5,120 MiB')
     expect(wrapper.text()).toContain('@example.org')
   })
@@ -178,12 +182,12 @@ describe('MailboxCreatePage', () => {
     const { wrapper, router } = await mountAt('/mailboxes/new?domain=example.org')
     await vi.waitFor(() => expect(wrapper.find('[data-mailbox-form]').exists()).toBe(true))
     await vi.waitFor(() =>
-      expect((wrapper.get('#mailbox-add-quota').element as HTMLInputElement).value).toBe('5120'),
+      expect((wrapper.get('#mailbox-add-quota').element as HTMLInputElement).value).toBe('5'),
     )
     await wrapper.get('#mailbox-add-localPart').setValue('new.user')
     await wrapper.get('#mailbox-add-password').setValue('Secret-123')
     await wrapper.get('#mailbox-add-password2').setValue('Secret-123')
-    await wrapper.get('#mailbox-add-quota').setValue('1024')
+    await wrapper.get('#mailbox-add-quota').setValue('1')
     await wrapper.get('form').trigger('submit')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('mailbox-detail'))
     expect(router.currentRoute.value.params.address).toBe('new.user@example.org')
@@ -207,7 +211,7 @@ describe('MailboxCreatePage', () => {
     const { wrapper, router } = await mountAt('/mailboxes/new?domain=example.org')
     await vi.waitFor(() => expect(wrapper.find('[data-mailbox-form]').exists()).toBe(true))
     await vi.waitFor(() =>
-      expect((wrapper.get('#mailbox-add-quota').element as HTMLInputElement).value).toBe('5120'),
+      expect((wrapper.get('#mailbox-add-quota').element as HTMLInputElement).value).toBe('5'),
     )
     await wrapper.get('#mailbox-add-localPart').setValue('anna')
     await wrapper.get('#mailbox-add-password').setValue('Secret-123')
@@ -227,7 +231,7 @@ describe('MailboxCreatePage', () => {
     const { wrapper } = await mountAt('/mailboxes/new?domain=full.example')
     await vi.waitFor(() => expect(wrapper.find('[data-mailbox-form]').exists()).toBe(true))
     await vi.waitFor(() =>
-      expect((wrapper.get('#mailbox-add-quota').element as HTMLInputElement).value).toBe('1024'),
+      expect((wrapper.get('#mailbox-add-quota').element as HTMLInputElement).value).toBe('1'),
     )
     await wrapper.get('#mailbox-add-localPart').setValue('second')
     await wrapper.get('#mailbox-add-password').setValue('Secret-123')

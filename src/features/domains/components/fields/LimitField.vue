@@ -1,11 +1,14 @@
 <script setup lang="ts">
 // A mailbox or alias limit: a whole number with a numeric keypad (FR-070) and the number in use
-// next to it (FR-031).
-import { computed } from 'vue'
+// next to it (FR-031). A quota (`mebibytes`) is held in MiB and can be typed in MiB or GiB
+// (`MebibyteInput`); its label names the unit in use.
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFormat } from '@/i18n/format'
 import FormField from '@/shared/components/FormField.vue'
+import MebibyteInput from '@/shared/components/MebibyteInput.vue'
+import { labelForUnit, preferredUnit, type SizeUnit } from '@/shared/utils/mebibytes'
 
 const props = withDefaults(
   defineProps<{
@@ -15,12 +18,16 @@ const props = withDefaults(
     inUse?: number | null
     description?: string
     errors?: readonly string[]
+    /** The value is a size in MiB, with a unit choice. */
+    mebibytes?: boolean
   }>(),
-  { inUse: null, description: undefined, errors: () => [] },
+  { inUse: null, description: undefined, errors: () => [], mebibytes: false },
 )
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const { t } = useI18n()
 const fmt = useFormat()
+// The unit the field starts in, so that the label is right from the first render on.
+const unit = ref<SizeUnit>(preferredUnit(props.modelValue))
 
 const hint = computed(() =>
   [
@@ -35,9 +42,22 @@ const hint = computed(() =>
 </script>
 
 <template>
-  <FormField :id="id" :label="label" :description="hint || undefined" :errors="errors">
+  <FormField
+    :id="id"
+    :label="mebibytes ? labelForUnit(label, unit) : label"
+    :description="hint || undefined"
+    :errors="errors"
+  >
     <template #default="control">
+      <MebibyteInput
+        v-if="mebibytes"
+        v-bind="control"
+        :model-value="modelValue"
+        @update:model-value="emit('update:modelValue', $event)"
+        @update:unit="unit = $event"
+      />
       <input
+        v-else
         v-bind="control"
         :value="modelValue"
         type="text"

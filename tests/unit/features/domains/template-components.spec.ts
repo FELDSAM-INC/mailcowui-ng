@@ -211,8 +211,9 @@ describe('DomainValueFields', () => {
       'Tags',
       'Max. possible aliases',
       'Max. possible mailboxes',
-      'Max. quota per mailbox (MiB)',
-      'Total domain quota (MiB)',
+      // The defaults are a round 10 GiB, so both quotas start in GiB.
+      'Max. quota per mailbox (GiB)',
+      'Total domain quota (GiB)',
       'Global Address List',
       'Rate limit',
       'Selector',

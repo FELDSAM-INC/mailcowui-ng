@@ -28,13 +28,30 @@ const MIB = 1_048_576
 describe('MailboxQuotaField', () => {
   it('shows legacy’s "max." badge, "0 = ∞" and emits the MiB typed', async () => {
     const wrapper = mountWithApp(MailboxQuotaField, {
-      props: { id: 'q', labelKey: 'add.quota_mb', modelValue: '1024', max: 5120 * MIB },
+      props: { id: 'q', labelKey: 'add.quota_mb', modelValue: '500', max: 5120 * MIB },
     })
     expect(wrapper.text()).toContain('Quota (MiB)')
     expect(wrapper.text()).toContain('max. 5,120 MiB')
     expect(wrapper.text()).toContain('0 = ∞')
     await wrapper.get('input').setValue('2048')
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['2048'])
+  })
+
+  it('starts a round value of 1 GiB or more in GiB, names the unit and still emits MiB', async () => {
+    const wrapper = mountWithApp(MailboxQuotaField, {
+      props: { id: 'q', labelKey: 'add.quota_mb', modelValue: '1024', max: 5120 * MIB },
+    })
+    expect(wrapper.get('label').text()).toBe('Quota (GiB)')
+    expect(wrapper.get<HTMLInputElement>('input#q').element.value).toBe('1')
+    expect(wrapper.get<HTMLSelectElement>('select#q-unit').element.value).toBe('GiB')
+    expect(wrapper.text()).toContain('= 1,024 MiB')
+    await wrapper.get('input#q').setValue('2.5')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['2560'])
+    // The other unit shows the same value, and the label is mailcow's own again.
+    await wrapper.setProps({ modelValue: '2560' })
+    await wrapper.get('select#q-unit').setValue('MiB')
+    expect(wrapper.get('label').text()).toBe('Quota (MiB)')
+    expect(wrapper.get<HTMLInputElement>('input#q').element.value).toBe('2560')
   })
 
   it('waits for a domain and hides the unlimited value when it cannot be chosen', async () => {

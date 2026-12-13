@@ -10,6 +10,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '../fixtures/test'
 import { openNavigation } from '../fixtures/flows'
 import { entry, isNarrow, listReady, resultCount } from '../domains/helpers'
+import { setUnit, sizeField } from '../fixtures/size-field'
 
 const GIB = 1024 ** 3
 
@@ -273,12 +274,12 @@ test.describe('mailbox templates', () => {
   }) => {
     await mockApi.use('admin-templates')
     await page.goto('mailbox-templates/2')
-    await field(page, 'Quota (MiB)').fill('3072')
+    await sizeField(page, 'Quota').fill('3')
     await mockApi.patch({ mailboxTemplates: { set: { '2': { quarantineNotification: 'daily' } } } })
     await page.getByRole('button', { name: 'Save changes' }).click()
     const notice = page.locator('[data-outdated]')
     await expect(notice).toContainText('Quarantine notifications: now saved as Daily')
-    await expect(field(page, 'Quota (MiB)')).toHaveValue('3072')
+    await expect(field(page, 'Quota (GiB)')).toHaveValue('3')
     await expectAccessible()
     await notice.getByRole('button', { name: 'Save again' }).click()
     await expect(live(page)).toContainText('Changes to template Small have been saved')
@@ -408,7 +409,7 @@ test.describe('mailbox templates', () => {
     ).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'Direct forwarding to SOGo' })).toHaveCount(0)
     await page.goto('mailbox-templates/2')
-    await expect(field(page, 'Quota (MiB)')).toBeVisible()
+    await expect(sizeField(page, 'Quota')).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'Direct forwarding to SOGo' })).toHaveCount(0)
   })
 
@@ -422,7 +423,7 @@ test.describe('mailbox templates', () => {
     await expect(page).toHaveURL(/\/ng\/mailbox-templates$/)
     expect(await requestsOf(mockApi, 'createMailboxTemplate')).toHaveLength(1)
     await page.goto('mailbox-templates/2')
-    await field(page, 'Quota (MiB)').fill('512')
+    await (await setUnit(sizeField(page, 'Quota'), 'MiB')).fill('512')
     await page.getByRole('button', { name: 'Save changes' }).dblclick()
     await expect(live(page)).toContainText('Changes to template Small have been saved')
     expect(await requestsOf(mockApi, 'updateMailboxTemplate')).toHaveLength(1)

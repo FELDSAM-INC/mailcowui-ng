@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test'
 import { permissionFlags } from '../../mocks/scenarios/accounts'
 import { expect, test } from '../fixtures/test'
 import { isNarrow, listReady } from './helpers'
+import { setUnit, sizeField } from '../fixtures/size-field'
 
 const GIB = 1024 ** 3
 const SECTION = '#section-domain'
@@ -59,7 +60,13 @@ test.describe('edit a domain', () => {
     // UI 006 makes the rate limit editable in its own section (tests/e2e/rate-limits).
     await expect(page.locator('#rate-limit')).toContainText('Disabled')
     await edit(page)
+    // Round quotas start in GiB; the other unit shows the same value in MiB.
+    await expect(field(page, 'Domain quota')).toHaveValue('50')
+    await expect(page.locator('#section-domain-domainQuota-mib')).toHaveText('= 51,200 MiB')
+    await expect(field(page, 'Max. quota per mailbox (GiB)')).toHaveValue('10')
+    await setUnit(field(page, 'Domain quota'), 'MiB')
     await expect(field(page, 'Domain quota')).toHaveValue('51200')
+    await setUnit(sizeField(page.locator(SECTION), 'Max. quota per mailbox'), 'MiB')
     await expect(field(page, 'Max. quota per mailbox (MiB)')).toHaveValue('10240')
     await expectAccessible()
   })
@@ -86,7 +93,8 @@ test.describe('edit a domain', () => {
     await mockApi.use('domain-edit')
     await openDomain(page)
     await edit(page)
-    await field(page, 'Domain quota').fill('20480')
+    // 20 GiB, typed in the unit the field starts in.
+    await field(page, 'Domain quota').fill('20')
     await save(page)
     await expect(main(page).getByText('This is below what is in use: 30 GiB.')).toBeVisible()
     expect(await patches(mockApi)).toHaveLength(0)
@@ -94,7 +102,7 @@ test.describe('edit a domain', () => {
     await openDomain(page, 'stale.example')
     await edit(page)
     await mockApi.mutateDomain('stale.example', { usage: { quotaAllocated: 30 * GIB } as never })
-    await field(page, 'Domain quota').fill('20480')
+    await (await setUnit(field(page, 'Domain quota'), 'MiB')).fill('20480')
     await save(page)
     await expect(main(page).getByText('This is below what is in use: 30 GiB.')).toBeVisible()
     expect(await patches(mockApi)).toHaveLength(1)
@@ -245,7 +253,7 @@ test.describe('edit a domain', () => {
     await openDomain(page)
     await edit(page)
     await field(page, 'Max. aliases').fill('500')
-    await field(page, 'Domain quota').fill('61440')
+    await (await setUnit(field(page, 'Domain quota'), 'MiB')).fill('61440')
     await save(page)
     await expect(page.locator(SECTION)).toContainText('500')
     const [request] = await patches(mockApi)
@@ -261,6 +269,7 @@ test.describe('edit a domain', () => {
     await mockApi.use('domain-edit')
     await openDomain(page)
     await edit(page)
+    await setUnit(sizeField(page.locator(SECTION), 'Max. quota per mailbox'), 'MiB')
     await field(page, 'Max. quota per mailbox (MiB)').fill('4096')
     await save(page)
     await expect(main(page).getByText('This is below what is in use: 5 GiB.')).toBeVisible()

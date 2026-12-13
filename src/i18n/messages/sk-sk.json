@@ -771,6 +771,9 @@
       "title": "Opravte, prosím, nasledujúce"
     },
     "required": "povinné",
+    "size": {
+      "unit": "Jednotka"
+    },
     "rateLimit": {
       "frame": "Časový úsek",
       "value": "Správy"

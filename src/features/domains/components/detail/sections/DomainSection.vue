@@ -333,6 +333,7 @@ const LIMITS = [
           v-model="s.form.value[field]"
           :label="lt(labelKey)"
           :errors="s.errorsFor(field)"
+          :mebibytes="field === 'maxMailboxQuota' || field === 'domainQuota'"
         />
         <RelayOptionsField v-model="s.form.value.relay" id-prefix="section-domain-relay" />
       </template>

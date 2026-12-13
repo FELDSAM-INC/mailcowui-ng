@@ -90,7 +90,7 @@ describe('DomainSection', () => {
       'Sender-dependent transports',
       'Max. aliases',
       'Max. possible mailboxes',
-      'Max. quota per mailbox (MiB)',
+      'Max. quota per mailbox (GiB)',
       'Domain quota',
       'Relay options',
       'Global Address List',
@@ -100,7 +100,14 @@ describe('DomainSection', () => {
     expect(found, JSON.stringify(found)).toBeDefined()
     expect(positions, JSON.stringify(found)).not.toContain(-1)
     expect([...positions].sort((a, b) => a - b)).toEqual(positions)
-    expect(wrapper.get('input#section-domain-domainQuota').element).toHaveProperty('value', '51200')
+    // 51,200 MiB is a round 50 GiB: the quotas start in GiB and say what they are in MiB.
+    expect(wrapper.get('input#section-domain-domainQuota').element).toHaveProperty('value', '50')
+    expect(wrapper.get('select#section-domain-domainQuota-unit').element).toHaveProperty(
+      'value',
+      'GiB',
+    )
+    expect(wrapper.get('#section-domain-domainQuota-mib').text()).toBe('= 51,200 MiB')
+    expect(wrapper.find('select#section-domain-maxAliases-unit').exists()).toBe(false)
     await vi.waitFor(() =>
       expect(wrapper.get('input#section-domain-relayhost').element).toHaveProperty(
         'value',
@@ -153,7 +160,7 @@ describe('DomainSection', () => {
     const domain = await domainFixture()
     const wrapper = mountSection(DomainSection, domain, { identity: adminIdentity })
     await wrapper.get('input#section-domain-maxAliases').setValue('500')
-    await wrapper.get('input#section-domain-domainQuota').setValue('61440')
+    await wrapper.get('input#section-domain-domainQuota').setValue('60')
     await click(wrapper, 'Save changes')
     await vi.waitFor(() =>
       expect(updates().filter((r) => r.status !== 403)[0]?.body).toEqual({

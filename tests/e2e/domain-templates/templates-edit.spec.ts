@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../fixtures/test'
 import { entry, listReady } from '../domains/helpers'
+import { setUnit, sizeField } from '../fixtures/size-field'
 
 const field = (page: Page, label: string) => page.getByRole('textbox', { name: label, exact: true })
 
@@ -38,8 +39,8 @@ test.describe('add and edit templates', () => {
     await expect(field(page, 'Max. possible aliases')).toHaveValue('400')
     await expect(field(page, 'Max. possible mailboxes')).toHaveValue('10')
     await expect(field(page, 'Default mailbox quota')).toHaveCount(0)
-    await expect(field(page, 'Max. quota per mailbox (MiB)')).toHaveValue('10240')
-    await expect(field(page, 'Total domain quota (MiB)')).toHaveValue('10240')
+    await expect(field(page, 'Max. quota per mailbox (GiB)')).toHaveValue('10')
+    await expect(field(page, 'Total domain quota (GiB)')).toHaveValue('10')
     await expect(page.getByRole('checkbox', { name: 'Global Address List' })).toBeChecked()
     await expect(page.getByRole('checkbox', { name: 'Active' })).toBeChecked()
     await expect(page.getByPlaceholder('Disabled')).toHaveValue('')
@@ -84,7 +85,7 @@ test.describe('add and edit templates', () => {
   }) => {
     await mockApi.use('templates')
     await page.goto('domain-templates/new')
-    await field(page, 'Max. quota per mailbox (MiB)').fill('20480')
+    await (await setUnit(sizeField(page, 'Max. quota per mailbox'), 'MiB')).fill('20480')
     await page
       .locator('[data-sticky-save]')
       .getByRole('button', { name: 'Add', exact: true })

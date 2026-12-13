@@ -1,13 +1,16 @@
 <script setup lang="ts">
 // The quota as the classic forms enter it: MiB, with "0 = ∞" under the field and legacy's
 // "max. … MiB" badge under the label (hard-coded in legacy). Before a domain is chosen on the add
-// form the field waits for a domain. Only show the unlimited option when permitted.
-import { computed } from 'vue'
+// form the field waits for a domain. Only show the unlimited option when permitted. The value can
+// be typed in MiB or GiB (`MebibyteInput`); the form's value stays MiB and the label names the unit.
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { lt, type LegacyKey } from '@/i18n'
 import { useFormat } from '@/i18n/format'
 import FormField from '@/shared/components/FormField.vue'
+import MebibyteInput from '@/shared/components/MebibyteInput.vue'
+import { labelForUnit, preferredUnit, type SizeUnit } from '@/shared/utils/mebibytes'
 
 import { MIB } from '../../quota'
 
@@ -30,6 +33,8 @@ const props = withDefaults(
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const { t } = useI18n()
 const fmt = useFormat()
+// The unit the field starts in, so that the label is right from the first render on.
+const unit = ref<SizeUnit>(preferredUnit(props.modelValue))
 const badge = computed(() =>
   props.max === null
     ? null
@@ -39,15 +44,18 @@ const badge = computed(() =>
 
 <template>
   <div class="flex flex-col gap-1.5">
-    <FormField :id="id" :label="lt(labelKey)" :description="badge ?? undefined" :errors="errors">
+    <FormField
+      :id="id"
+      :label="labelForUnit(lt(labelKey), unit)"
+      :description="badge ?? undefined"
+      :errors="errors"
+    >
       <template #default="control">
-        <input
+        <MebibyteInput
           v-bind="control"
-          :value="awaitingDomain || (exhausted && !unlimitedAllowed) ? '' : modelValue"
+          :model-value="modelValue"
+          :blank="awaitingDomain || (exhausted && !unlimitedAllowed)"
           :placeholder="awaitingDomain ? lt('add.select_domain') : undefined"
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
           :disabled="awaitingDomain || exhausted"
           :aria-describedby="
             [
@@ -58,8 +66,8 @@ const badge = computed(() =>
               .filter(Boolean)
               .join(' ') || undefined
           "
-          class="form-control sm:max-w-xs"
-          @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
+          @update:model-value="emit('update:modelValue', $event)"
+          @update:unit="unit = $event"
         />
       </template>
     </FormField>

@@ -771,6 +771,9 @@
       "title": "Please correct the following"
     },
     "required": "required",
+    "size": {
+      "unit": "Unit"
+    },
     "rateLimit": {
       "frame": "Time frame",
       "value": "Messages"

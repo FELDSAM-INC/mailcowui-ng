@@ -5,6 +5,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../fixtures/test'
+import { setUnit, sizeField } from '../fixtures/size-field'
 
 const form = (page: Page) => page.locator('[data-mailbox-form]')
 
@@ -65,11 +66,16 @@ test.describe('add mailbox', () => {
   }) => {
     await mockApi.use('admin-create')
     await open(page)
-    const quota = page.getByLabel('Quota (MiB)')
-    await expect(quota).toHaveValue('5120')
+    // The domain's 5,120 MiB are a round 5 GiB: the field starts in GiB.
+    const quota = sizeField(page, 'Quota')
+    await expect(page.getByLabel('Quota (GiB)', { exact: true })).toHaveValue('5')
+    await expect(form(page)).toContainText('= 5,120 MiB')
     await expect(form(page)).toContainText('max. 5,120 MiB')
     await fill(page, 'big.user')
-    await quota.fill('8192')
+    // 8 GiB is more than the domain allows; so is the same value typed in MiB.
+    await quota.fill('8')
+    await setUnit(quota, 'MiB')
+    await expect(quota).toHaveValue('8192')
     await page
       .locator('[data-sticky-save]')
       .getByRole('button', { name: 'Add', exact: true })
@@ -85,7 +91,9 @@ test.describe('add mailbox', () => {
     await mockApi.use('admin-create')
     await open(page)
     await page.getByLabel('Template').selectOption({ label: 'Small' })
-    await expect(page.getByLabel('Quota (MiB)')).toHaveValue('1024')
+    // The template's 1,024 MiB replace the domain's 5 GiB, still shown in GiB.
+    await expect(page.getByLabel('Quota (GiB)', { exact: true })).toHaveValue('1')
+    await expect(form(page)).toContainText('= 1,024 MiB')
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
   })
 

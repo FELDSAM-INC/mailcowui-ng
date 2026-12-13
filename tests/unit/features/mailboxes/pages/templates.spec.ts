@@ -104,7 +104,8 @@ describe('MailboxTemplateCreatePage', () => {
     state.mailboxCapabilities.templateDefaults.quota = 2 * GIB
     const { wrapper, router } = await mountAt(MailboxTemplateCreatePage, '/mailbox-templates/new')
     await vi.waitFor(() => expect(wrapper.find('form').exists()).toBe(true))
-    expect(wrapper.get<HTMLInputElement>('#template-add-quota').element.value).toBe('2048')
+    expect(wrapper.get<HTMLInputElement>('#template-add-quota').element.value).toBe('2')
+    expect(wrapper.get<HTMLSelectElement>('#template-add-quota-unit').element.value).toBe('GiB')
     await wrapper.get('#template-add-name').setValue('  Students ')
     await wrapper.get('form').trigger('submit')
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('mailbox-templates'))
@@ -161,12 +162,12 @@ describe('MailboxTemplateDetailPage', () => {
     const state = useScenario('admin-templates')
     const { wrapper } = await mountAt(MailboxTemplateDetailPage, '/mailbox-templates/2')
     await vi.waitFor(() => expect(wrapper.find('form').exists()).toBe(true))
-    await wrapper.get('#template-edit-quota').setValue('3072')
+    await wrapper.get('#template-edit-quota').setValue('3')
     state.mailboxTemplates.find((item) => item.id === 2)!.rateLimit = { value: 5, frame: 'day' }
     await wrapper.get('form').trigger('submit')
     await vi.waitFor(() => expect(wrapper.find('[data-outdated]').exists()).toBe(true))
     expect(wrapper.get('[data-outdated]').text()).toContain('Rate limit: now saved as 5 msgs / day')
-    expect(wrapper.get<HTMLInputElement>('#template-edit-quota').element.value).toBe('3072')
+    expect(wrapper.get<HTMLInputElement>('#template-edit-quota').element.value).toBe('3')
     const again = wrapper.get('[data-outdated]').findAll('button')
     await again[0]!.trigger('click')
     await vi.waitFor(() => expect(requests('updateMailboxTemplate')).toHaveLength(2))
@@ -183,7 +184,7 @@ describe('MailboxTemplateDetailPage', () => {
     await wrapper.get('[data-outdated]').findAll('button')[1]!.trigger('click')
     await flushPromises()
     expect(wrapper.get<HTMLInputElement>('#template-edit-name').element.value).toBe('Small')
-    expect(wrapper.get<HTMLInputElement>('#template-edit-quota').element.value).toBe('1024')
+    expect(wrapper.get<HTMLInputElement>('#template-edit-quota').element.value).toBe('1')
   })
 
   it('shows a name in use on the name field and a template removed meanwhile with the way back', async () => {

@@ -115,6 +115,7 @@ const LIMITS = ['maxAliases', 'maxMailboxes', 'maxMailboxQuota', 'domainQuota'] 
         :label="label(field)"
         :model-value="modelValue[field]"
         :errors="errorsFor(field)"
+        :mebibytes="field === 'maxMailboxQuota' || field === 'domainQuota'"
         @update:model-value="update(field, $event)"
       />
       <div v-if="showGal" class="flex flex-col">

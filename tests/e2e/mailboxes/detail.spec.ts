@@ -5,6 +5,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../fixtures/test'
+import { sizeField } from '../fixtures/size-field'
 
 const GIB = 1024 ** 3
 
@@ -132,11 +133,13 @@ test.describe('the mailbox page', () => {
     await mockApi.use('admin-edit')
     await open(page)
     await edit(page, 'Edit mailbox')
-    const quota = page.getByRole('textbox', { name: 'Quota (MiB)' })
-    await expect(quota).toHaveValue('2048')
+    // The stored 2,048 MiB are a round 2 GiB: the field starts in GiB.
+    const quota = sizeField(page, 'Quota')
+    await expect(page.getByRole('textbox', { name: 'Quota (GiB)' })).toHaveValue('2')
+    await expect(page.locator('#section-mailbox')).toContainText('= 2,048 MiB')
     await expect(page.locator('#section-mailbox')).toContainText('max. 10,240 MiB')
     await expect(page.locator('#section-mailbox')).toContainText('0 = ∞')
-    await quota.fill('20480')
+    await quota.fill('20')
     await page
       .locator('section[id^="section-"]')
       .getByRole('button', { name: 'Save changes', exact: true })

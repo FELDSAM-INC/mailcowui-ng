@@ -112,7 +112,7 @@ test.describe('credential secrecy', () => {
     await mockApi.use('routing-assignments')
     await page.goto('domains/example.org?edit=domain')
     await page.getByRole('combobox', { name: 'Sender-dependent transports' }).click()
-    await expect(page.getByRole('option').first()).toBeVisible()
+    await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
     await expectNoSecretsInPage(page, SEEDED)
     await page.goto('mailboxes/alice@example.org?edit=mailbox')
     await expect(page.locator('[data-relayhost-field]')).toBeVisible()

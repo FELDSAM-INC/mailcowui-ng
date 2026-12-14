@@ -209,7 +209,7 @@ const SCREENS: Screen[] = [
     ready: (page) => page.getByRole('heading', { level: 2, name: 'Edit domain' }),
     open: async (page) => {
       await assignmentField(page).click()
-      await expect(page.getByRole('option').first()).toBeVisible()
+      await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
     },
   },
   {

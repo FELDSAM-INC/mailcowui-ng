@@ -38,7 +38,7 @@ test.describe('relayhost assignments', () => {
     await openDomainForm(page)
     await expect(choice(page)).toHaveValue('ID 1: [smtp.example.net]:587')
     await choice(page).click()
-    const options = page.getByRole('option')
+    const options = page.getByRole('listbox').getByRole('option')
     await expect(options.first()).toHaveText('None / Inherit')
     await expect(
       page.getByRole('option', { name: /ID 4: \[smarthost.example\]:587 \(alpha\)/ }),
@@ -102,7 +102,8 @@ test.describe('relayhost assignments', () => {
     await mockApi.use('routing-no-relayhosts')
     await openDomainForm(page)
     await choice(page).click()
-    await expect(page.getByRole('option')).toHaveText(['None / Inherit'])
+    // The form's quota fields have unit choices, which are options too.
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['None / Inherit'])
   })
 
   test('US2-AS6 FR-014 an assignment changed meanwhile is reported, the choice kept, and saved again', async ({

@@ -87,6 +87,10 @@ describe('QuarantineNotificationLinkPage', () => {
     expect(wrapper.get('[data-score]').text()).toBe('4.2')
     // `action: other` shows the filter's stored action.
     expect(wrapper.get('[data-action="other"]').text()).toBe('soft reject')
+    // The symbols wait behind "Score details".
+    expect(wrapper.findAll('[data-symbol]')).toHaveLength(0)
+    await wrapper.get('[data-symbol-details] button').trigger('click')
+    await settle()
     expect(wrapper.findAll('[data-symbol]').length).toBeGreaterThan(0)
     expect(wrapper.get('[data-link-hint]').text()).toContain('delivered')
     expect(wrapper.get('[data-link-confirm]').text()).toBe('Confirm')

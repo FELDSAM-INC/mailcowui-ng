@@ -19,7 +19,8 @@
       "showLess": "Zobraziť menej",
       "sha256": "SHA-256",
       "copySha256": "Kopírovať SHA-256 prílohy {number}",
-      "copyFuzzyHash": "Kopírovať fuzzy hash {number}"
+      "copyFuzzyHash": "Kopírovať fuzzy hash {number}",
+      "scoreDetails": "Podrobnosti hodnotenia"
     },
     "deliver": {
       "virusAcknowledge": "Rozumiem, že táto správa obsahuje vírus"

@@ -213,7 +213,7 @@ const busy = computed(() => action.busy.value || action.waiting.value || downloa
       </button>
       <ProblemMessage :problem="downloadProblem" />
 
-      <FilterResult :item="item" />
+      <FilterResult :key="item.id" :item="item" />
       <ItemFields :item="item" :scoped="scoped" />
       <FuzzyHashes :hashes="item.fuzzyHashes" />
       <MessageContent :item="item" :limit="capabilities.data.value?.contentSizeLimit ?? null" />

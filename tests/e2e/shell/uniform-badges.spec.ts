@@ -110,9 +110,13 @@ test('quarantine badges retain signed symbol scores and contain long labels', as
   await mockApi.use('quarantine-mailbox-user')
   await page.goto('quarantine/11')
   await expect(page.locator('[data-item="11"]')).toBeVisible()
+  await page.getByRole('button', { name: 'Score details', exact: true }).click()
   await expect(page.locator('[data-symbol-score]').first()).toContainText('+')
   for (const width of [1366, 360]) {
     await page.setViewportSize({ width, height: 900 })
+    // The shell follows the width a moment later (WebKit reports the media query change late):
+    // until then the desktop sidebar leaves the page a column too narrow for any label.
+    await expect(page.locator('[data-desktop-sidebar]')).toHaveCount(width >= 1024 ? 1 : 0)
     const symbols = page.locator('[data-symbol] [data-slot="badge"]')
     await expect(symbols.first()).toBeVisible()
     expect(

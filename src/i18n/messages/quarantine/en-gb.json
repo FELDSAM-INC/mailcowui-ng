@@ -19,7 +19,8 @@
       "showLess": "Show less",
       "sha256": "SHA-256",
       "copySha256": "Copy the SHA-256 of attachment {number}",
-      "copyFuzzyHash": "Copy fuzzy hash {number}"
+      "copyFuzzyHash": "Copy fuzzy hash {number}",
+      "scoreDetails": "Score details"
     },
     "deliver": {
       "virusAcknowledge": "I understand that this message contains a virus"

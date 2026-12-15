@@ -172,9 +172,10 @@ verify every value, every request sent and that no markup is ever rendered.
 2. **Given** an item whose plain text contains `<script>alert(1)</script>` and a link, **When** she
    opens it, **Then** the text is shown literally, no script runs, and the link is not clickable.
 3. **Given** an item rejected because a virus was found, **When** she opens it, **Then** she sees
-   its score with the action "Rejected", a "Danger: High" marker in text, the symbols sorted with the
-   highest positive scores first, the subject, the From header, the SMTP sender, the recipients with
-   their header (To, Cc, Bcc, envelope), the plain text and the text converted from HTML.
+   its score with the action "Rejected", a "Danger: High" marker in text, the subject, the From
+   header, the SMTP sender, the recipients with their header (To, Cc, Bcc, envelope), the plain text
+   and the text converted from HTML, and after she opens "Score details" the symbols sorted with the
+   highest positive scores first.
 4. **Given** she holds the quarantine actions permission, **When** she chooses "Deliver to inbox"
    and confirms with the learning switch left on, **Then** the item disappears from the list and a
    message reports that it was delivered and learned as not spam.
@@ -631,8 +632,11 @@ the filters and the presentation of each kind of record from the mock.
     envelope recipient marked as such, arrival date and time, message size, sending server address,
     queue identifier, item identifier, notification state, and for administrators the authenticated
     sender when present;
-  - Filter result: the score with the action badge, the virus state, and the symbols, each with its
-    name, score and options;
+  - Filter result: the score with the action badge and the virus state, shown at once; the symbols,
+    each with its name, score and options, behind a "Score details" control that is closed until
+    the reader opens it and exposes its expanded state (amendment 2026-12-15, maintainer decision:
+    most readers need the score and the action, and the symbols confused them; legacy lists the
+    symbols at once);
   - Fuzzy hashes, each with a copy action;
   - Content (FR-020);
   - Attachments (FR-023), only when the response contains attachment details.
@@ -987,7 +991,7 @@ this feature, with the reason).
 |---|---|---|---|
 | Extra-large modal | Fixed layout | Improved: own page on phones | FR-018 |
 | Rspamd result: score and action badge | — | Matched | FR-019 |
-| Symbols with sign colours and options in tooltips | Hover-only options | Improved: options readable without hover, sign in text | FR-022, FR-079 |
+| Symbols with sign colours and options in tooltips | Listed at once; hover-only options | Changed (amendment 2026-12-15, maintainer decision): behind "Score details", closed until opened. Improved: options readable without hover, sign in text | FR-019, FR-022, FR-079 |
 | Subject, Recipients with type, From header, SMTP sender, Fuzzy hashes | — | Matched; hashes copyable | FR-019 |
 | — | Not shown | Improved: size, sending server, queue identifier, authenticated sender (administrators) | FR-019 |
 | Content (text/plain), Content (converted html) in preformatted blocks | Text only | Matched as inert text; improved with collapsing and wrapping | FR-020, FR-021, FR-083 |

@@ -279,7 +279,7 @@ The fields keep legacy's order and headings, without the plan's group headings (
 |---|---|
 | page title, with the subject as the object's name | `quarantine.qitem` |
 | back link, load error | `lists.backToList`; `quarantineUi.item.loadError` ("Error loading quarantine item", hard-coded in `js/site/quarantine.js`) with UI 001's retry |
-| filter result | `quarantine.rspamd_result`; `quarantine.spam_score` with the score and the action badge (legacy's "<score> - <label>"); symbols as "name (score)" with the signed score, their options listed under each symbol (legacy: tooltip) |
+| filter result | `quarantine.rspamd_result`; `quarantine.spam_score` with the score and the action badge (legacy's "<score> - <label>"); behind `quarantineUi.item.scoreDetails` ("Score details", closed until opened; legacy lists them at once) the symbols as "name (score)" with the signed score, their options listed under each symbol (legacy: tooltip) |
 | subject | `quarantine.subj` |
 | recipients | `quarantine.recipients`; each "address (TYPE)" with `enums.quarantineRecipientSource.*` = "TO", "CC", "BCC", "SMTP" (hard-coded: legacy upper-cases the header name, and calls the envelope recipient `smtp`) |
 | From header, SMTP sender | `quarantine.sender_header`, `quarantine.sender` |

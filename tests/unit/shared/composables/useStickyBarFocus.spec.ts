@@ -1,6 +1,6 @@
 // The focus guard of sticky action bars (UI 002 T103, WCAG 2.4.11): the scroll that clears a
-// focused element from a sticky bar below it, and nothing for elements inside the bar, above it or
-// next to a bar that is not sticky.
+// focused element from a sticky bar below it, and nothing for elements inside the bar, above it,
+// around it or next to a bar that is not sticky.
 import { describe, expect, it } from 'vitest'
 
 import { coveredBy } from '@/shared/composables/useStickyBarFocus'
@@ -46,5 +46,13 @@ describe('coveredBy', () => {
     bar.append(inside)
     expect(coveredBy(inside, [bar])).toBe(0)
     expect(coveredBy(box(720, 764), [box(700, 780)])).toBe(0)
+  })
+
+  it('leaves the page alone when the focused element holds the bar', () => {
+    // A click on plain text focuses `<main tabindex="-1">`, which reaches far below the bar.
+    const main = box(64, 2400)
+    const bar = box(700, 780, 'sticky')
+    main.append(bar)
+    expect(coveredBy(main, [bar])).toBe(0)
   })
 })

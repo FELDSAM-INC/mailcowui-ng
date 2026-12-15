@@ -36,6 +36,25 @@ test('US1-AS2 item: inert message values, signed symbols, recipients and both te
   await expectTouchTargets()
 })
 
+test('item: a click on plain text keeps the page where it is', async ({ page, mockApi }) => {
+  await mockApi.use('quarantine-mailbox-user')
+  await openItem(page, 11)
+  // The action bar sticks to the bottom and the message reaches below it.
+  await expect(page.locator('[data-item-actions]')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true)
+  // The click focuses the main content, which holds the bar; that must not scroll the page.
+  await page.locator('[data-filter-result] h2').click()
+  await expect(page.locator('main')).toBeFocused()
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  )
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  const details = page.getByRole('button', { name: 'Score details', exact: true })
+  await details.click()
+  await expect(details).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('US1 item: text expansion, missing content and size-limited messages', async ({
   page,
   mockApi,

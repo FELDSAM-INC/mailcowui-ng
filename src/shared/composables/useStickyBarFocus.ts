@@ -10,12 +10,22 @@ export const STICKY_BAR_SELECTOR =
 
 let users = 0
 
-/** The distance to scroll so that `element` clears every sticky bar below it, or 0. */
+/**
+ * The distance to scroll so that `element` clears every sticky bar below it, or 0. An element
+ * that contains the bar is never covered by it: a click on plain text focuses `<main>`
+ * (`tabindex="-1"`), which holds the bar and reaches far below it, and scrolling by that
+ * distance would throw the page to its end.
+ */
 export function coveredBy(element: Element, bars: Iterable<Element>): number {
   const rect = element.getBoundingClientRect()
   let scroll = 0
   for (const bar of bars) {
-    if (bar.contains(element) || getComputedStyle(bar).position !== 'sticky') continue
+    if (
+      bar.contains(element) ||
+      element.contains(bar) ||
+      getComputedStyle(bar).position !== 'sticky'
+    )
+      continue
     const area = bar.getBoundingClientRect()
     if (
       rect.right > area.left &&

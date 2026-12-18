@@ -23,7 +23,7 @@ Classic sources (mailcow tag `2026-12a`, paths under `data/web/`):
 | Generic drafts, changes, checks, refusals | `src/features/system-settings/services/settings-model.ts` |
 | Generic form (save, reset, `412`, `422`, secrets) | `src/features/system-settings/services/useServiceSettingsForm.ts` |
 | API calls and query keys | `src/features/system-settings/api/service-settings.ts`, `src/api/query/keys.ts` |
-| Navigation entry and its capability | `src/app/navigation/sections.ts`, `src/app/navigation/capabilities.ts` |
+| Navigation entry and its feature flag | `src/app/navigation/sections.ts` |
 | Mock operations, data and scenarios | `tests/mocks/handlers/settings-services.ts`, `tests/mocks/factories/service-settings.ts`, `tests/mocks/scenarios/system-settings.ts` (`service-settings-*`) |
 
 ## Navigation and gating
@@ -33,12 +33,13 @@ Classic sources (mailcow tag `2026-12a`, paths under `data/web/`):
   (`acme.title`). A section with one page shows no tab row, as everywhere in the app.
 - Administrators only (route `roles: ['admin']` of the `/system` parent; the entry has
   `roles: ADMIN`).
-- mailcow 2026-11: the entry needs `serviceSettings: true` of `GET /capabilities/settings`. The
-  features of mailcow 2026-11 (UI 014) are gated by `identity.features`, which the shell already
-  has; this capability is not part of the identity, so the sidebar reads the settings capabilities
-  for administrators (`useNavigationCapabilities`). The answer is cached for five minutes and
-  shared with the System settings pages and the dashboard, which read the same key; no other role
-  causes the request.
+- mailcow 2026-11: the entry needs `features.serviceSettings: true` of the identity, like the
+  features of mailcow 2026-11 (UI 014), so the navigation asks the API nothing. The first version
+  read `GET /capabilities/settings` from the sidebar. On a phone the navigation is created when
+  it is opened, so that request went out then and, with an ended session, signed the user out
+  before the navigation could be used (the session stories caught it in CI). The API now reports
+  the fact in the identity as well. The page itself still reads the settings capabilities, as the
+  other System settings pages do.
 - A direct link on an installation without the capability shows "Page not found" in place with a
   link back, as the License page does when verification is disabled. No service operation is
   called. A `409` without a problem type from any of the page's operations does the same and
@@ -270,8 +271,9 @@ texts need the owner's review. The audit target `service` is named by the legacy
 Nothing the classic page does is out of the contract's reach. Awkward spots, each with a proposal
 in the hand-over report of this part:
 
-1. `serviceSettings` is a member of the settings capabilities, not of `identity.features`, where
-   the features of mailcow 2026-11 are. The sidebar therefore reads the capabilities.
+1. `serviceSettings` was a member of the settings capabilities only, not of `identity.features`,
+   where the features of mailcow 2026-11 are. Resolved: the identity reports it too (API commit
+   43d97e8), and the sidebar reads it there.
 2. `ServiceSettingsPatch` does not say under which path a bad entry of `hosts` or `credentials`
    is named. The page takes `values.<NAME>`, `values.<NAME>.<index>` and
    `values.<NAME>.<index>.name|value`; the mock uses the last form.

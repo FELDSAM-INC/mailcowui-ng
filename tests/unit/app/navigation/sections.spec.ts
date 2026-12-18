@@ -167,14 +167,15 @@ describe('requested application navigation', () => {
   })
 
   it('offers Services with ACME to administrators only where the installation has it', () => {
-    const offered = { serviceSettings: true }
-    const who = identity('admin')
-    // mailcow 2026-11, or the capability not read yet: nothing of it is visible.
-    expect(activeSection('/system/services/acme', who)).toBeUndefined()
-    expect(activeSection('/system/services/acme', who, { serviceSettings: false })).toBeUndefined()
-    const configuration = sidebarSections(who, '', offered).find(
-      (group) => group.id === 'configuration',
-    )
+    const on = (role: Identity['role'], serviceSettings: boolean): Identity => ({
+      ...identity(role),
+      features: { serviceSettings },
+    })
+    const who = on('admin', true)
+    // mailcow 2026-11, or an identity that does not say: nothing of it is visible.
+    expect(activeSection('/system/services/acme', identity('admin'))).toBeUndefined()
+    expect(activeSection('/system/services/acme', on('admin', false))).toBeUndefined()
+    const configuration = sidebarSections(who, '').find((group) => group.id === 'configuration')
     // Legacy order: Access, Options, Services, Routing, System mails, Global filter maps.
     expect(configuration?.items.map((item) => item.id)).toEqual([
       'access',
@@ -184,7 +185,7 @@ describe('requested application navigation', () => {
       'systemMails',
       'globalFilterMaps',
     ])
-    const section = activeSection('/system/services/acme', who, offered)
+    const section = activeSection('/system/services/acme', who)
     expect(section).toMatchObject({ id: 'services', to: '/system/services/acme', current: true })
     expect(section?.labelKey).toEqual({ legacy: 'admin.services' })
     expect(section?.tabs).toEqual([
@@ -197,7 +198,7 @@ describe('requested application navigation', () => {
       },
     ])
     for (const role of ['domainAdmin', 'mailboxUser'] as const) {
-      expect(activeSection('/system/services/acme', identity(role), offered)).toBeUndefined()
+      expect(activeSection('/system/services/acme', on(role, true))).toBeUndefined()
     }
   })
 

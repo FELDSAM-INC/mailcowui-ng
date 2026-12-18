@@ -17,16 +17,6 @@ import {
 import { findEntry, type NavEntryId } from './catalogue'
 import { canAccess } from './visibility'
 
-/**
- * UI 015: functions of the installed mailcow version that the identity does not report. The API
- * reports them with the settings capabilities (`GET /capabilities/settings`), which the shell
- * reads for administrators (`./capabilities`). An absent or false member hides the destination.
- */
-export interface NavigationCapabilities {
-  /** mailcow 2026-12: service containers publish settings (legacy "Services"). */
-  serviceSettings?: boolean
-}
-
 interface TabSpec {
   id: string
   labelKey: TextRef
@@ -35,7 +25,6 @@ interface TabSpec {
   roles?: readonly Role[]
   /** Roadmap destinations are visible, but never behave like links. */
   feature?: keyof NonNullable<Identity['features']>
-  capability?: keyof NavigationCapabilities
   pending?: boolean
   matches?: readonly string[]
 }
@@ -262,6 +251,7 @@ const groups: readonly {
       },
       {
         // UI 015: legacy "Services" (`templates/admin.twig`), today with the ACME page only.
+        // Offered where the identity says the installation has service settings (mailcow 2026-12).
         id: 'services',
         labelKey: legacy('admin.services'),
         icon: LayersIcon,
@@ -271,7 +261,7 @@ const groups: readonly {
             labelKey: legacy('acme.title'),
             path: '/system/services/acme',
             roles: ADMIN,
-            capability: 'serviceSettings',
+            feature: 'serviceSettings',
           },
         ],
       },
@@ -347,7 +337,6 @@ function matches(path: string, candidate: TabSpec): boolean {
 export function sidebarSections(
   identity: Identity | null | undefined,
   path = '',
-  capabilities: NavigationCapabilities = {},
 ): SidebarSection[] {
   if (!identity) return []
   return groups
@@ -361,8 +350,7 @@ export function sidebarSections(
               (item) =>
                 (!item.entry || canAccess(item.entry, identity)) &&
                 (!item.roles || item.roles.includes(identity.role)) &&
-                (!item.feature || identity.features?.[item.feature] === true) &&
-                (!item.capability || capabilities[item.capability] === true),
+                (!item.feature || identity.features?.[item.feature] === true),
             )
             .map((item): NavigationTab => ({
               id: item.id,
@@ -388,9 +376,8 @@ export function sidebarSections(
 export function activeSection(
   path: string,
   identity: Identity | null | undefined,
-  capabilities: NavigationCapabilities = {},
 ): NavigationSection | undefined {
-  return sidebarSections(identity, path, capabilities)
+  return sidebarSections(identity, path)
     .flatMap((group) => group.items)
     .find((item) => item.current)
 }

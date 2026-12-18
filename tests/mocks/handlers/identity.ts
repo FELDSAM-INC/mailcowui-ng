@@ -44,6 +44,9 @@ export function identityBody(state: ScenarioState, account: MockAccount): Identi
     permissions: account.permissions,
     pendingActions: account.pendingActions,
     preferences: effectivePreferences(state, account),
+    // The API reports the version-dependent features to every role; the mock world only tells
+    // mailcow 2026-12 apart, by its service settings (UI 015).
+    ...(state.settings.capabilities.serviceSettings ? { features: { serviceSettings: true } } : {}),
     ...(account.impersonation ? { impersonation: account.impersonation } : {}),
   }
 }

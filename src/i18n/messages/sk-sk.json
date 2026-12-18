@@ -630,7 +630,9 @@
       "legacyApiKeyCreation": "Kľúč pôvodného API vytvorený",
       "legacyApiKeyUpdate": "Kľúč pôvodného API zmenený",
       "legacyApiKeyDeletion": "Kľúč pôvodného API odstránený",
-      "legacyApiKeyRegeneration": "Kľúč pôvodného API znova vygenerovaný"
+      "legacyApiKeyRegeneration": "Kľúč pôvodného API znova vygenerovaný",
+      "serviceSettingsUpdate": "Nastavenia služby zmenené",
+      "serviceJobRun": "Úlohy služby spustené"
     },
     "auditFailureReason": {
       "featureDisabled": "Funkcia je vypnutá",

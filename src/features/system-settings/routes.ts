@@ -165,6 +165,13 @@ export const systemSettingsRoutes: RouteRecordRaw[] = [
         redirect: { name: 'system-settings-password-policy', hash: '#password-reset-email' },
       },
       {
+        // UI 015 (mailcow 2026-12): legacy System › Configuration › Services › ACME.
+        path: 'services/acme',
+        name: 'system-settings-service-acme',
+        component: () => import('./pages/services/AcmePage.vue'),
+        meta: { titleKey: legacy('acme.title') },
+      },
+      {
         path: 'ip-check',
         name: 'system-settings-ip-check',
         component: () => import('./pages/integrations/IpCheckPage.vue'),

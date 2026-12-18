@@ -300,7 +300,22 @@
       "linkAdjusted": "Text links use {colour} for readability. Your accent colour stays unchanged.",
       "inherited": "Same as light theme"
     },
-    "search": {}
+    "search": {},
+    "services": {
+      "notSet": "not set",
+      "credentialLines": "One NAME=value per line."
+    },
+    "acme": {
+      "keyTypes": {
+        "ecdsa": "ECDSA",
+        "rsa": "RSA"
+      },
+      "placeholders": {
+        "directoryUrl": "https://acme.example.org/directory",
+        "caCertificate": "-----BEGIN CERTIFICATE-----",
+        "additionalNames": "smtp.example.org, imap.*"
+      }
+    }
   },
   "validation": {
     "format": {

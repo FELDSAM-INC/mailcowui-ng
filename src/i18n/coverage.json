@@ -177,7 +177,9 @@
       "legacyApiKeyCreation",
       "legacyApiKeyUpdate",
       "legacyApiKeyDeletion",
-      "legacyApiKeyRegeneration"
+      "legacyApiKeyRegeneration",
+      "serviceSettingsUpdate",
+      "serviceJobRun"
     ],
     "AuditTarget.type": [
       "apiKey",
@@ -256,7 +258,8 @@
       "mailboxGroup",
       "syncSource",
       "syncQueue",
-      "legacyApiKey"
+      "legacyApiKey",
+      "service"
     ],
     "AuditFailureReason": [
       "invalidCredentials",
@@ -456,7 +459,8 @@
       "regex-map-unavailable",
       "global-sieve-filter-unavailable",
       "mass-mail-already-running",
-      "mass-mail-recipient-count-changed"
+      "mass-mail-recipient-count-changed",
+      "service-container-unreachable"
     ]
   },
   "complete": {

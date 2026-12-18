@@ -372,6 +372,10 @@ export const LEGACY_TEXTS: Readonly<Partial<Record<string, LegacyKey>>> = {
   'problem.last-second-factor': 'danger.last_key',
   'problem.second-factor-required-by-policy': 'danger.tfa_removal_blocked',
   'problem.push-notifications-not-configured': 'danger.pushover_credentials_missing',
+  // UI 015: a service whose process manager does not answer, as the classic "Check now" says it,
+  // and the audit target of a service container.
+  'problem.service-container-unreachable': 'danger.service_unreachable',
+  'enums.auditTargetType.service': 'admin.service',
   'validation.sieveSyntax': 'danger.sieve_error',
   'filters.form.errors.script.required': 'danger.script_empty',
   'filters.form.errors.description.required': 'danger.value_missing',
@@ -454,6 +458,8 @@ export const LEGACY_ARGS: Readonly<Partial<Record<string, readonly string[]>>> =
   'senderSettings.errors.externalSenderAddresses.invalidFormat': ['entry'],
   'senderSettings.errors.externalSenderAddresses.notEligible.kind.localDomain': ['entryDomain'],
   'problem.sync-job-exists': ['object'],
+  // UI 015: the name of the service, as legacy fills it.
+  'problem.service-container-unreachable': ['service'],
   // UI 010: `name` is the DKIM entry's name, `domain` the policy's domain, `entry` the value sent.
   'problem.dkim-key-exists': ['name'],
   'dns.dkim.form.errors.selector.required': ['name'],

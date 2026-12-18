@@ -630,7 +630,9 @@
       "legacyApiKeyCreation": "API v1 key created",
       "legacyApiKeyUpdate": "API v1 key changed",
       "legacyApiKeyDeletion": "API v1 key deleted",
-      "legacyApiKeyRegeneration": "API v1 key regenerated"
+      "legacyApiKeyRegeneration": "API v1 key regenerated",
+      "serviceSettingsUpdate": "Service settings changed",
+      "serviceJobRun": "Service jobs started"
     },
     "auditFailureReason": {
       "featureDisabled": "Feature disabled",

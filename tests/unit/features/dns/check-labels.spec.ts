@@ -38,6 +38,12 @@ describe('checkLabel', () => {
     expect(label('srv:sieve', 'SRV')).toBe('Sieve service')
   })
 
+  it('labels the standby TLSA record of the SMTP port like the active one', () => {
+    expect(label('tlsa-standby:25-rsa', 'TLSA')).toBe('TLSA for SMTP (port 25)')
+    expect(label('tlsa-standby:25-ecdsa', 'TLSA')).toBe('TLSA for SMTP (port 25)')
+    expect(label('tlsa-standby:465-rsa', 'TLSA')).toBe('TLSA record')
+  })
+
   it('labels an unknown identifier by its record type', () => {
     expect(label('caa', 'TXT')).toBe('TXT record')
     expect(label('srv:gopher', 'SRV')).toBe('SRV record')

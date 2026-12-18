@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { DnsCheck } from '@/api'
 import { spfProposal } from '@/features/dns/diagnostics/spf-proposal'
 
-function check(record: string | null, patch: Partial<DnsCheck> = {}): DnsCheck {
-  return {
+import { check as build } from '../../../mocks/factories/dns-diagnostics'
+
+function check(record: string | null, patch: Parameters<typeof build>[0] = {}): DnsCheck {
+  return build({
     id: 'spf',
     scope: 'domain',
     recordName: 'example.org',
@@ -24,7 +26,7 @@ function check(record: string | null, patch: Partial<DnsCheck> = {}): DnsCheck {
       : null,
     notes: [],
     ...patch,
-  }
+  })
 }
 
 describe('SPF proposals from DNS diagnostics', () => {

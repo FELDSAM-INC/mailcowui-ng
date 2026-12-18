@@ -1,25 +1,25 @@
 <script setup lang="ts">
-import { useDataColumns } from '@/shared/composables/useDataList'
-import { dnsCheckColumns } from '../diagnostics/check-columns'
-import DataTableHeader from '@/shared/components/DataTableHeader.vue'
+// Diagnostics checks as a table from md up (FR-068; feature 015), with the classic interface's
+// columns: Name (the purpose, the tag of a TLSA record and the record name), Type, Correct Data
+// (the expected value or guidance) and Current State (the state of mailcow 2026-12, the DANE note,
+// the values in DNS, the reason and the notes), in the API's order.
+import { useI18n } from 'vue-i18n'
 
-// Diagnostics checks as a table from md up (FR-068), with the classic interface's columns: Name
-// (the purpose and the record name), Type, Correct Data (the expected value or guidance) and
-// Current State (status, values found, reason and notes), in the API's order.
 import type { DnsCheck } from '@/api'
-import { text } from '@/i18n'
+import DataTableHeader from '@/shared/components/DataTableHeader.vue'
+import { useDataColumns } from '@/shared/composables/useDataList'
 
-import { checkLabel } from '../diagnostics/check-labels'
+import { dnsCheckColumns } from '../diagnostics/check-columns'
+import { checkPurpose } from '../diagnostics/check-labels'
+import { taggedName } from '../diagnostics/tlsa'
 import DnsCheckExpected from './DnsCheckExpected.vue'
 import DnsCheckName from './DnsCheckName.vue'
 import DnsCheckState from './DnsCheckState.vue'
 
 defineProps<{ checks: readonly DnsCheck[]; caption: string }>()
+const { t } = useI18n()
 
-function label(check: DnsCheck): string {
-  const view = checkLabel(check)
-  return text(view.key, view.params)
-}
+const name = (check: DnsCheck) => taggedName(checkPurpose(check), check.tlsa)
 
 const tableView = useDataColumns(dnsCheckColumns)
 </script>
@@ -46,6 +46,7 @@ const tableView = useDataColumns(dnsCheckColumns)
           :key="check.id"
           data-check
           :data-check-id="check.id"
+          :data-state="check.state"
           class="align-top"
         >
           <th
@@ -54,7 +55,12 @@ const tableView = useDataColumns(dnsCheckColumns)
             scope="row"
             class="px-3 py-2 text-start font-normal"
           >
-            <DnsCheckName :label="label(check)" :record-name="check.recordName" />
+            <DnsCheckName
+              :label="checkPurpose(check)"
+              :record-name="check.recordName"
+              :copy-label="t('dns.diagnostics.copyName', { check: name(check) })"
+              :tlsa="check.tlsa"
+            />
           </th>
           <td
             v-show="tableView.visible('type')"
@@ -64,7 +70,7 @@ const tableView = useDataColumns(dnsCheckColumns)
             {{ check.recordType }}
           </td>
           <td v-show="tableView.visible('data')" :data-column="'data'" class="px-3 py-2">
-            <DnsCheckExpected :check="check" :label="label(check)" compact />
+            <DnsCheckExpected :check="check" :label="name(check)" compact />
           </td>
           <td v-show="tableView.visible('status')" :data-column="'status'" class="px-3 py-2">
             <DnsCheckState :check="check" />

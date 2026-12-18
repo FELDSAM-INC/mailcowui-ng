@@ -21,19 +21,8 @@
         "service": "Služba {service}",
         "generic": "Záznam {type}"
       },
-      "status": {
-        "match": "Správne",
-        "mismatch": "Iná hodnota",
-        "missing": "Chýba",
-        "missingOptional": "Nenastavené (voliteľné)",
-        "lookupFailed": "Nepodarilo sa overiť",
-        "informational": "Nájdené",
-        "expectedUnknown": "Nemožno overiť",
-        "unknown": "Neznámy stav"
-      },
-      "scopes": {
-        "server": "Záznamy celého servera",
-        "domain": "Záznamy tohto názvu"
+      "states": {
+        "notVerified": "Neoverené"
       },
       "causes": {
         "connectionFailed": "spojenie zlyhalo",
@@ -68,8 +57,6 @@
       },
       "allow": "Povoliť",
       "learnMore": "Viac informácií",
-      "noRecord": "Žiadny záznam sa nenašiel",
-      "found": "Nájdené hodnoty",
       "copyName": "Kopírovať názov záznamu: {check}",
       "copyExpected": "Kopírovať očakávanú hodnotu: {check}",
       "copyValue": "Kopírovať {value}",
@@ -79,19 +66,12 @@
       "changed": "DKIM kľúč alebo MTA-STS politika sa po tejto kontrole zmenili.",
       "summary": {
         "title": "Súhrn",
-        "groups": {
-          "ok": "Správne: {count}",
-          "needsAttention": "Vyžaduje pozornosť: {count}",
-          "optionalNotSet": "Voliteľné, nenastavené: {count}",
-          "notVerified": "Neoverené: {count}"
-        },
         "allCorrect": "Všetky povinné záznamy sú správne.",
         "allCorrectUnverified": "Všetky povinné záznamy, ktoré sa dali overiť, sú správne; neoverené: {count}.",
         "onlyAttention": "Len kontroly, ktoré vyžadujú pozornosť alebo neboli overené",
         "noneLeft": "Žiadna kontrola nevyžaduje pozornosť."
       },
       "facts": {
-        "title": "Server",
         "hostname": "Názov servera",
         "ipv4": "Adresa IPv4",
         "ipv6": "Adresa IPv6",
@@ -100,7 +80,6 @@
       },
       "zone": {
         "title": "Súbor zóny",
-        "download": "Stiahnuť",
         "copy": "Kopírovať súbor zóny",
         "show": "Zobraziť súbor zóny",
         "hide": "Skryť súbor zóny"

@@ -21,19 +21,8 @@
         "service": "{service} service",
         "generic": "{type} record"
       },
-      "status": {
-        "match": "Correct",
-        "mismatch": "Different value",
-        "missing": "Missing",
-        "missingOptional": "Not set (optional)",
-        "lookupFailed": "Could not be checked",
-        "informational": "Found",
-        "expectedUnknown": "Cannot be verified",
-        "unknown": "Unknown state"
-      },
-      "scopes": {
-        "server": "Server-wide records",
-        "domain": "Records of this name"
+      "states": {
+        "notVerified": "Not verified"
       },
       "causes": {
         "connectionFailed": "the connection failed",
@@ -68,8 +57,6 @@
       },
       "allow": "Allow",
       "learnMore": "Learn more",
-      "noRecord": "No record found",
-      "found": "Values found",
       "copyName": "Copy record name of {check}",
       "copyExpected": "Copy expected value of {check}",
       "copyValue": "Copy {value}",
@@ -79,19 +66,12 @@
       "changed": "The DKIM key or the MTA-STS policy changed after this check.",
       "summary": {
         "title": "Summary",
-        "groups": {
-          "ok": "{count} correct",
-          "needsAttention": "{count} need attention",
-          "optionalNotSet": "{count} optional, not set",
-          "notVerified": "{count} not verified"
-        },
         "allCorrect": "All required records are correct.",
         "allCorrectUnverified": "All required records that could be checked are correct; {count} not verified.",
         "onlyAttention": "Only checks that need attention or were not verified",
         "noneLeft": "No check needs attention."
       },
       "facts": {
-        "title": "Server",
         "hostname": "Host name",
         "ipv4": "IPv4 address",
         "ipv6": "IPv6 address",
@@ -100,7 +80,6 @@
       },
       "zone": {
         "title": "Zone file",
-        "download": "Download",
         "copy": "Copy zone file",
         "show": "Show zone file",
         "hide": "Hide zone file"

@@ -2,7 +2,13 @@
 // join to the value, policy identifiers only grow, and diagnostics summaries match their checks.
 import { describe, expect, it } from 'vitest'
 
-import { dnsCheckMessageCodeValues, dnsCheckStatusValues } from '@/api'
+import {
+  dnsCheckGroupValues,
+  dnsCheckMessageCodeValues,
+  dnsCheckStateValues,
+  dnsCheckStatusValues,
+  type DnsDiagnosticsResult,
+} from '@/api'
 
 import { contractValidator } from '../../mocks/contract/validator'
 import {
@@ -19,7 +25,9 @@ import {
   defaultTemplate,
   diagnosticsResult,
   everyMessage,
+  groupOf,
   message,
+  stateOf,
   summarize,
 } from '../../mocks/factories/dns-diagnostics'
 import { mockPolicy, nextPolicyId, policyBody } from '../../mocks/factories/mta-sts-policy'
@@ -29,6 +37,20 @@ import { findAccount } from '../../mocks/scenarios/state'
 
 const validator = contractValidator()
 const schema = (name: string) => `#/components/schemas/${name}`
+
+/** What the API always sends since feature 015, whatever the pinned contract still allows. */
+function expectTwentySixTwelve(result: DnsDiagnosticsResult) {
+  const counts = Object.fromEntries(dnsCheckStateValues.map((state) => [state, 0]))
+  for (const item of result.checks) {
+    expect(dnsCheckGroupValues, item.id).toContain(item.group)
+    expect(item.state, item.id).toBe(stateOf(item))
+    expect(item.tlsa === null, item.id).toBe(item.recordType !== 'TLSA')
+    counts[item.state]! += 1
+  }
+  expect(result.stateSummary).toEqual(counts)
+  const order = result.checks.map((item) => dnsCheckGroupValues.indexOf(item.group))
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+}
 
 describe('UI 010 mock factories', () => {
   it('build contract-valid DKIM entries of every kind and state', () => {
@@ -144,7 +166,103 @@ describe('UI 010 mock factories', () => {
       expect(result.zoneFile).not.toContain('\r')
       expect(result.serverChecksIncluded).toBe(role === 'admin')
       expect(result.checks.some((item) => item.scope === 'server')).toBe(role === 'admin')
+      expect(result.checks.some((item) => item.group === 'server')).toBe(role === 'admin')
+      expectTwentySixTwelve(result)
     }
+  })
+
+  it('give every check the group and the state of mailcow 2026-12', () => {
+    const state = createScenarioState('dns-admin')
+    const byId = Object.fromEntries(
+      defaultTemplate(state, 'example.org').checks.map((item) => [item.id, item]),
+    )
+    expect(
+      Object.fromEntries(Object.entries(byId).map(([id, item]) => [id, groupOf(item)])),
+    ).toEqual({
+      a: 'server',
+      'ptr:ipv4': 'server',
+      aaaa: 'server',
+      'ptr:ipv6': 'server',
+      'tlsa:25': 'server',
+      'tlsa-standby:25-rsa': 'server',
+      mx: 'mailDelivery',
+      'tls-rpt': 'mailDelivery',
+      spf: 'mailDelivery',
+      dmarc: 'mailDelivery',
+      'dkim:dkim': 'mailDelivery',
+      autodiscover: 'clientSetup',
+      'srv:autodiscover': 'clientSetup',
+      autoconfig: 'clientSetup',
+      'srv:imaps': 'clientSetup',
+      'srv:submission': 'clientSetup',
+    })
+    expect(groupOf(check({ recordName: 'mta-sts.example.org', recordType: 'CNAME' }))).toBe(
+      'mailDelivery',
+    )
+    expect(
+      dnsCheckStatusValues.map((status) => [
+        status,
+        stateOf({ status, optional: false }),
+        stateOf({ status, optional: true }),
+      ]),
+    ).toEqual([
+      ['match', 'ok', 'ok'],
+      ['mismatch', 'different', 'different'],
+      ['missing', 'missing', 'optional'],
+      ['lookupFailed', 'notVerified', 'notVerified'],
+      ['informational', 'ok', 'ok'],
+      ['expectedUnknown', 'notVerified', 'notVerified'],
+    ])
+    // A check built from another one follows its new status.
+    expect(check({ ...byId.mx!, status: 'mismatch', found: ['other.example'] }).state).toBe(
+      'different',
+    )
+    expect(byId['tlsa:25']!.tlsa).toEqual({ role: 'active', keyType: 'ecdsa', daneFails: false })
+    expect(byId['tlsa-standby:25-rsa']).toMatchObject({
+      optional: true,
+      state: 'optional',
+      tlsa: { role: 'standby', keyType: 'rsa', daneFails: false },
+    })
+    expect(byId.mx!.tlsa).toBeNull()
+  })
+
+  it('offer the TLSA cases of 2026-12: DANE failing, and no TLSA record at all', () => {
+    const state = createScenarioState('dns-diagnostics-tlsa')
+    const failing = diagnosticsResult(
+      state,
+      'example.org',
+      state.dns.diagnostics['example.org']!,
+      'admin',
+    )
+    const active = failing.checks.find((item) => item.id === 'tlsa:25')!
+    expect(active).toMatchObject({
+      status: 'missing',
+      optional: false,
+      state: 'missing',
+      tlsa: { role: 'active', keyType: 'ecdsa', daneFails: true },
+    })
+    expect(active.found.length).toBeGreaterThan(0)
+    expect(active.found).not.toContain(active.expected)
+    expect(failing.checks.find((item) => item.id === 'tlsa-standby:25-rsa')).toMatchObject({
+      status: 'match',
+      state: 'ok',
+      tlsa: { role: 'standby', keyType: 'rsa', daneFails: false },
+    })
+    const unused = diagnosticsResult(
+      state,
+      'example.net',
+      state.dns.diagnostics['example.net']!,
+      'admin',
+    )
+    for (const id of ['tlsa:25', 'tlsa-standby:25-rsa']) {
+      expect(unused.checks.find((item) => item.id === id)).toMatchObject({
+        status: 'missing',
+        optional: true,
+        state: 'optional',
+        found: [],
+      })
+    }
+    expect(unused.checks.find((item) => item.id === 'tlsa:25')!.tlsa!.daneFails).toBe(false)
   })
 
   it('summarise every scenario template consistently', () => {
@@ -154,12 +272,14 @@ describe('UI 010 mock factories', () => {
       'dns-diagnostics-no-ipv6',
       'dns-diagnostics-alias',
       'dns-diagnostics-markup',
+      'dns-diagnostics-tlsa',
     ]) {
       const state = createScenarioState(name)
       for (const [target, template] of Object.entries(state.dns.diagnostics)) {
         const result = diagnosticsResult(state, target, template, 'admin')
         expect(validator.validateSchema(schema('DnsDiagnosticsResult'), result), name).toEqual([])
         expect(result.summary).toEqual(summarize(result.checks))
+        expectTwentySixTwelve(result)
       }
     }
     const all = createScenarioState('dns-diagnostics-all-statuses')

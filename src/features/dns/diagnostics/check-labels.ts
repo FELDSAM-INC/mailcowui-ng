@@ -1,7 +1,10 @@
 // The purpose of a diagnostics check from its stable identifier (research R15, data-model §2): a
 // translated label per identifier of the contract, the selector of a DKIM check and the service of
-// an SRV check; an identifier of a later release gets the generic "{type} record".
+// an SRV check; an identifier of a later release gets the generic "{type} record". The standby
+// TLSA record of the SMTP port (`tlsa-standby:25-<key type>`, feature 015) has the purpose of the
+// active one; its tag tells them apart.
 import type { DnsCheck } from '@/api'
+import { text } from '@/i18n'
 
 export interface LabelView {
   key: string
@@ -41,6 +44,9 @@ export function checkLabel(check: Pick<DnsCheck, 'id' | 'recordType'>): LabelVie
   const known = LABELS[check.id]
   if (known) return { key: `dns.diagnostics.checks.${known}`, params: {} }
   const [kind, detail] = check.id.split(':', 2)
+  if (kind === 'tlsa-standby' && detail?.startsWith('25-')) {
+    return { key: 'dns.diagnostics.checks.tlsa25', params: {} }
+  }
   if (kind === 'dkim' && detail) {
     return { key: 'dns.diagnostics.checks.dkimSelector', params: { selector: detail } }
   }
@@ -48,4 +54,10 @@ export function checkLabel(check: Pick<DnsCheck, 'id' | 'recordType'>): LabelVie
     return { key: 'dns.diagnostics.checks.service', params: { service: SERVICES[detail] } }
   }
   return { key: 'dns.diagnostics.checks.generic', params: { type: check.recordType } }
+}
+
+/** The purpose of a check as text. */
+export function checkPurpose(check: Pick<DnsCheck, 'id' | 'recordType'>): string {
+  const view = checkLabel(check)
+  return text(view.key, view.params)
 }

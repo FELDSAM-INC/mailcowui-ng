@@ -1,12 +1,17 @@
 // DNS diagnostics factory (UI 010 T005, research R24): checks of every status, messages of every
 // code with the parameters `DnsCheckMessageCode` documents, a default template per name in
 // legacy's order (server-wide checks first), and the contract result with consistent summary
-// counts, the server facts and a zone file.
+// counts, the server facts and a zone file. Since feature 015 every check carries what mailcow's
+// DNS check shows since 2026-12, as the API always sends it: its group, its state, the key of a
+// TLSA check, and the result counts the checks per state and lists them by group.
 import {
+  dnsCheckGroupValues,
   dnsCheckMessageCodeValues,
   type DnsCheck,
+  type DnsCheckGroup,
   type DnsCheckMessage,
   type DnsCheckMessageCode,
+  type DnsCheckState,
   type DnsCheckStatus,
   type DnsDiagnosticsResult,
   type Role,
@@ -23,7 +28,12 @@ export const PUBLIC_IPV6 = '2001:db8::25'
 /** The IPv6 address in the expanded form the checks compare. */
 export const PUBLIC_IPV6_FULL = '2001:0db8:0000:0000:0000:0000:0000:0025'
 export const SPF_RECORD = 'v=spf1 mx a ~all'
+/** The TLSA record of the key the server presents (the ACME client's ECDSA key). */
 export const TLSA_RECORD = `3 1 1 ${'ab12'.repeat(16)}`
+/** The TLSA record of the ACME client's other key (RSA), for switching the key type. */
+export const TLSA_STANDBY_RECORD = `3 1 1 ${'cd34'.repeat(16)}`
+/** A TLSA record of a key the server no longer presents. */
+export const TLSA_STALE_RECORD = `3 1 1 ${'ef56'.repeat(16)}`
 
 type Params = Record<string, unknown>
 
@@ -91,15 +101,41 @@ export function message(code: DnsCheckMessageCode, params?: Params): DnsCheckMes
 export const everyMessage = (): DnsCheckMessage[] =>
   dnsCheckMessageCodeValues.map((code) => message(code))
 
-/** A check, matching by default. */
-export function check(overrides: Partial<DnsCheck> = {}): DnsCheck {
+/** The group of a record, as mailcow's DNS check sorts its records since 2026-12. */
+export function groupOf(item: Pick<DnsCheck, 'recordType' | 'recordName'>): DnsCheckGroup {
+  if (['A', 'AAAA', 'PTR', 'TLSA'].includes(item.recordType)) return 'server'
+  const clientAlias = item.recordType === 'CNAME' && !item.recordName.startsWith('mta-sts.')
+  return item.recordType === 'SRV' || clientAlias ? 'clientSetup' : 'mailDelivery'
+}
+
+/** The state of a check, which follows from its status and its `optional` flag. */
+export function stateOf(item: Pick<DnsCheck, 'status' | 'optional'>): DnsCheckState {
+  switch (item.status) {
+    case 'match':
+    case 'informational':
+      return 'ok'
+    case 'mismatch':
+      return 'different'
+    case 'missing':
+      return item.optional ? 'optional' : 'missing'
+    default:
+      return 'notVerified'
+  }
+}
+
+/**
+ * A check, matching by default. Its group and state are always derived, as the API derives them,
+ * so a check built from another one (`check({ ...other, status })`) stays consistent. A TLSA
+ * check is the active record of an ECDSA key unless `tlsa` says otherwise.
+ */
+export function check(overrides: Partial<Omit<DnsCheck, 'group' | 'state'>> = {}): DnsCheck {
   const expected = overrides.expected === undefined ? 'mail.example.org' : overrides.expected
-  return {
+  const item = {
     id: 'mx',
-    scope: 'domain',
+    scope: 'domain' as const,
     recordName: 'example.org',
-    recordType: 'MX',
-    status: 'match',
+    recordType: 'MX' as const,
+    status: 'match' as const,
     optional: false,
     expected,
     found: expected === null ? [] : [expected],
@@ -108,6 +144,11 @@ export function check(overrides: Partial<DnsCheck> = {}): DnsCheck {
     notes: [],
     ...overrides,
   }
+  const tlsa =
+    item.recordType === 'TLSA'
+      ? (overrides.tlsa ?? { role: 'active' as const, keyType: 'ecdsa', daneFails: false })
+      : null
+  return { ...item, group: groupOf(item), state: stateOf(item), tlsa }
 }
 
 /** A check of every status (optional ones as given). */
@@ -142,6 +183,7 @@ export function checkOfStatus(status: DnsCheckStatus, optional = false): DnsChec
         expected: null,
         found: [],
         reason: message('certificateUnavailable'),
+        tlsa: { role: 'active', keyType: null, daneFails: false },
       })
   }
 }
@@ -180,12 +222,25 @@ export function defaultTemplate(state: ScenarioState, name: string): Diagnostics
       recordType: 'PTR',
       expected: host,
     }),
+    // DANE is in use: the record of the presented key is published, the other key's is not.
     check({
       id: 'tlsa:25',
       scope: 'server',
       recordName: `_25._tcp.${host}`,
       recordType: 'TLSA',
       expected: TLSA_RECORD,
+      tlsa: { role: 'active', keyType: 'ecdsa', daneFails: false },
+    }),
+    check({
+      id: 'tlsa-standby:25-rsa',
+      scope: 'server',
+      recordName: `_25._tcp.${host}`,
+      recordType: 'TLSA',
+      status: 'missing',
+      optional: true,
+      expected: TLSA_STANDBY_RECORD,
+      found: [TLSA_RECORD],
+      tlsa: { role: 'standby', keyType: 'rsa', daneFails: false },
     }),
     check({ id: 'mx', recordName: name, recordType: 'MX', expected: host }),
     check({
@@ -280,6 +335,31 @@ export function defaultTemplate(state: ScenarioState, name: string): Diagnostics
   return { checks }
 }
 
+/** The TLSA checks of a template replaced, for the cases mailcow 2026-12 tells apart. */
+export function withTlsa(
+  template: DiagnosticsTemplate,
+  change: (item: DnsCheck) => Partial<Omit<DnsCheck, 'group' | 'state'>>,
+): DiagnosticsTemplate {
+  return {
+    ...template,
+    checks: template.checks.map((item) =>
+      item.recordType === 'TLSA' ? check({ ...item, ...change(item) }) : item,
+    ),
+  }
+}
+
+/** Number of checks per state, as the count summary of mailcow's DNS check shows them. */
+export function summarizeStates(checks: readonly DnsCheck[]): DnsDiagnosticsResult['stateSummary'] {
+  const summary = { ok: 0, missing: 0, different: 0, optional: 0, notVerified: 0 }
+  for (const item of checks) summary[item.state] += 1
+  return summary
+}
+
+/** The checks by group (server, mail delivery, client setup), in legacy's order inside a group. */
+export function byGroup(checks: readonly DnsCheck[]): DnsCheck[] {
+  return dnsCheckGroupValues.flatMap((group) => checks.filter((item) => item.group === group))
+}
+
 /** Summary counts per status. */
 export function summarize(checks: readonly DnsCheck[]): DnsDiagnosticsResult['summary'] {
   const summary = {
@@ -345,7 +425,7 @@ export function diagnosticsResult(
 ): DnsDiagnosticsResult {
   const admin = role === 'admin'
   const serverChecks = admin && state.dns.capabilities.dnsDiagnostics.serverChecks
-  const checks = template.checks.filter((item) => serverChecks || item.scope !== 'server')
+  const checks = byGroup(template.checks.filter((item) => serverChecks || item.scope !== 'server'))
   const notes = [...(template.notes ?? [])]
   if (!serverChecks && !notes.some((note) => note.code === 'serverChecksOmitted')) {
     notes.push(message('serverChecksOmitted'))
@@ -366,6 +446,7 @@ export function diagnosticsResult(
     checkedAt: new Date(state.now()).toISOString(),
     serverChecksIncluded: serverChecks,
     summary: summarize(checks),
+    stateSummary: summarizeStates(checks),
     checks,
     notes,
     zoneFile: zoneFile(name, checks),

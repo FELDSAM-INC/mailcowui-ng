@@ -10,7 +10,15 @@ import { auditEvent } from '../factories/audit-event'
 import { incompleteDkimKey, mockDkimKey, rsaKeyPair } from '../factories/dkim-key'
 import { publicationOutcome } from '../factories/dkim-publication'
 import { asciiName, mockDomain } from '../factories/domain'
-import { check, defaultTemplate, message, PUBLIC_IPV4 } from '../factories/dns-diagnostics'
+import {
+  check,
+  defaultTemplate,
+  message,
+  PUBLIC_IPV4,
+  TLSA_STALE_RECORD,
+  TLSA_STANDBY_RECORD,
+  withTlsa,
+} from '../factories/dns-diagnostics'
 import { mockPolicy, nextPolicyId } from '../factories/mta-sts-policy'
 import { assignDomains } from './domains-base'
 import type { ScenarioDefinition } from './index'
@@ -209,6 +217,7 @@ function allStatusesTemplate(state: ScenarioState): MockDnsState['diagnostics'][
           port: 25,
           cause: 'starttlsRefused',
         }),
+        tlsa: { role: 'active', keyType: null, daneFails: false },
       }),
       byId('mx'),
       check({
@@ -267,6 +276,32 @@ function allStatusesTemplate(state: ScenarioState): MockDnsState['diagnostics'][
       byId('srv:submission'),
     ],
   }
+}
+
+/**
+ * DANE is in use, but the host publishes the record of a key the server no longer presents, next
+ * to the standby record: the active record is missing and DANE fails (mailcow 2026-12).
+ */
+function daneFailsTemplate(state: ScenarioState): MockDnsState['diagnostics'][string] {
+  const published = [TLSA_STALE_RECORD, TLSA_STANDBY_RECORD]
+  return withTlsa(defaultTemplate(state, 'example.org'), (item) =>
+    item.tlsa?.role === 'standby'
+      ? { status: 'match', found: published }
+      : {
+          status: 'missing',
+          found: published,
+          tlsa: { role: 'active', keyType: 'ecdsa', daneFails: true },
+        },
+  )
+}
+
+/** The host publishes no TLSA record: DANE is not in use and both records are optional. */
+function noTlsaTemplate(state: ScenarioState): MockDnsState['diagnostics'][string] {
+  return withTlsa(defaultTemplate(state, 'example.net'), () => ({
+    status: 'missing',
+    optional: true,
+    found: [],
+  }))
 }
 
 function partialTemplate(state: ScenarioState): MockDnsState['diagnostics'][string] {
@@ -517,6 +552,15 @@ export const dnsScenarios: Record<string, ScenarioDefinition> = {
     overrides: { signedInAs: 'admin' },
     setup: onDnsAdmin((state) => {
       state.dns.diagnostics['example.org'] = markupTemplate(state)
+    }),
+  },
+  'dns-diagnostics-tlsa': {
+    description:
+      'Feature 015: example.org publishes TLSA records without the active one (DANE fails); example.net publishes none.',
+    overrides: { signedInAs: 'admin' },
+    setup: onDnsAdmin((state) => {
+      state.dns.diagnostics['example.org'] = daneFailsTemplate(state)
+      state.dns.diagnostics['example.net'] = noTlsaTemplate(state)
     }),
   },
   'dns-diagnostics-rate-limited': {

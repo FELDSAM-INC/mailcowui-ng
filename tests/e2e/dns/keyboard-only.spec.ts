@@ -110,7 +110,7 @@ test.describe('DNS with the keyboard only', () => {
     await tabTo(page, filter, 80)
     await page.keyboard.press('Space')
     await expect(filter).toBeChecked()
-    const download = page.getByRole('button', { name: 'Download' })
+    const download = page.getByRole('button', { name: 'Download zone file' })
     await tabTo(page, download, 120)
     const saved = page.waitForEvent('download')
     await page.keyboard.press('Enter')

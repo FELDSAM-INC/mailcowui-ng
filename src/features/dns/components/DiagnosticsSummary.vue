@@ -1,28 +1,33 @@
 <script setup lang="ts">
-// The summary of a diagnostics result (FR-060, FR-062, SC-008): the number of checks per group,
-// "all required records are correct" (with the number not verified), and the filter that keeps
-// only the checks that need attention or were not verified.
+// The summary of a diagnostics result (FR-060, FR-062, SC-008; feature 015): the number of checks
+// per state, as the count line of mailcow's DNS check since 2026-12 ("OK: 12", "Missing: 1",
+// leaving out a state without a check), with the app's "not verified" as a fifth state; "all
+// required records are correct" (with the number not verified); the facts of the run, which the
+// page passes in; and the filter that keeps only the checks that need attention or were not
+// verified. The counts are the API's and cover every check, whatever the filter shows.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { DnsCheck } from '@/api'
+import { text } from '@/i18n'
 import { formatNumber } from '@/i18n/format'
 import type { AppLocale } from '@/i18n/locales'
 
-import { SUMMARY_GROUPS, summarize } from '../diagnostics/summary-groups'
+import { stateStyle } from '../diagnostics/state-style'
+import {
+  requiredCorrect,
+  stateCounts,
+  stateLabelKey,
+  type StateSummary,
+} from '../diagnostics/states'
 
-const props = defineProps<{ checks: readonly DnsCheck[]; onlyAttention: boolean }>()
+const props = defineProps<{ summary: StateSummary; onlyAttention: boolean }>()
 const emit = defineEmits<{ 'update:onlyAttention': [value: boolean] }>()
 const { t, locale } = useI18n()
 
-const counts = computed(() => summarize(props.checks))
 const number = (value: number) => formatNumber(value, locale.value as AppLocale)
-const TONES = {
-  needsAttention: 'text-red-700 dark:text-red-400',
-  notVerified: 'text-amber-800 dark:text-amber-300',
-  optionalNotSet: 'text-gray-700 dark:text-gray-300',
-  ok: 'text-green-700 dark:text-green-400',
-} as const
+const counts = computed(() =>
+  stateCounts(props.summary).map((item) => ({ ...item, style: stateStyle(item.state) })),
+)
 </script>
 
 <template>
@@ -36,27 +41,31 @@ const TONES = {
     </h2>
     <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
       <li
-        v-for="group in SUMMARY_GROUPS"
-        :key="group"
-        :data-summary-group="group"
-        :class="TONES[group]"
+        v-for="item in counts"
+        :key="item.state"
+        :data-summary-state="item.state"
+        class="inline-flex items-center gap-1"
+        :class="item.style.text"
       >
-        {{ t(`dns.diagnostics.summary.groups.${group}`, { count: number(counts.groups[group]) }) }}
+        <component :is="item.style.icon" class="size-4 shrink-0" />{{
+          text(stateLabelKey(item.state))
+        }}: {{ number(item.count) }}
       </li>
     </ul>
     <p
-      v-if="counts.requiredCorrect"
+      v-if="requiredCorrect(summary)"
       data-required-correct
       class="text-sm text-gray-800 dark:text-gray-200"
     >
       {{
-        counts.groups.notVerified > 0
+        summary.notVerified > 0
           ? t('dns.diagnostics.summary.allCorrectUnverified', {
-              count: number(counts.groups.notVerified),
+              count: number(summary.notVerified),
             })
           : t('dns.diagnostics.summary.allCorrect')
       }}
     </p>
+    <slot />
     <label class="inline-flex min-h-11 items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
       <input
         type="checkbox"

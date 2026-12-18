@@ -1,5 +1,5 @@
-// The zone file (T057, FR-067, SC-009): legacy's "Download" saving `<name>.txt` byte for byte, a
-// copy button, and a view collapsed by default.
+// The zone file (T057, FR-067, SC-009): the classic "Download zone file" saving `<name>.txt` byte
+// for byte, a copy button, and a view collapsed by default.
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -35,7 +35,7 @@ describe('ZoneFilePanel', () => {
     })
     await wrapper.get('[data-zone-download]').trigger('click')
     expect(save).toHaveBeenCalledWith(ZONE, 'odd_name.example.txt', 'text/plain')
-    expect(wrapper.get('[data-zone-download]').text()).toBe('Download')
+    expect(wrapper.get('[data-zone-download]').text()).toBe('Download zone file')
     const copy = wrapper.getComponent(CopyButton)
     expect(copy.props('text')).toBe(ZONE)
     expect(copy.props('label')).toBe('Copy zone file')

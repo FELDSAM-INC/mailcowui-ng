@@ -2,6 +2,8 @@
 // Features import from `@/api`; nothing outside src/api imports src/api/generated.
 // It also exports the client, the query client, the query keys and the problem helpers.
 
+import type { components } from './generated/schema'
+
 export type { components, operations, paths } from './generated/schema'
 /** A request body type without the read-only markers: `writeOnly` fields become plain values. */
 export type { Writable } from './generated/schema'
@@ -251,11 +253,12 @@ export type {
   DkimKeyState,
   DkimPrivateKey,
   DnsCapabilities,
-  DnsCheck,
+  DnsCheckGroup,
   DnsCheckMessage,
   DnsCheckMessageCode,
+  DnsCheckState,
   DnsCheckStatus,
-  DnsDiagnosticsResult,
+  DnsCheckTlsa,
   MtaStsDnsRecord,
   MtaStsMode,
   MtaStsPolicy,
@@ -412,6 +415,8 @@ export {
   dkimDnsPublicationReasonCodeValues,
   dkimKeyGenerateRequestKeySizeValues,
   dnsCheckStatusValues,
+  dnsCheckStateValues,
+  dnsCheckGroupValues,
   dnsCheckMessageCodeValues,
   dnsCheckScopeValues,
   dnsCheckRecordTypeValues,
@@ -812,3 +817,15 @@ export {
 } from './generated/schema'
 
 export { componentsParametersRspamdSettingsRuleSortValues } from './generated/schema'
+
+// Feature 015, the DNS check of mailcow 2026-12. The pinned contract still lists `group`, `state`
+// and `tlsa` of a check and `stateSummary` of a result as optional; the final contract requires
+// them and the API always sends them (the app and the API ship as a pinned pair). They are
+// required here, so that nothing has to change when that contract is pinned: these two types then
+// equal the generated ones. `runDiagnostics` is the one place that reads the generated type.
+type Sent<T, K extends keyof T> = Omit<T, K> & Required<Pick<T, K>>
+export type DnsCheck = Sent<components['schemas']['DnsCheck'], 'group' | 'state' | 'tlsa'>
+export type DnsDiagnosticsResult = Omit<
+  Sent<components['schemas']['DnsDiagnosticsResult'], 'stateSummary'>,
+  'checks'
+> & { checks: DnsCheck[] }

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// The zone file of a diagnostics result (FR-067, SC-009): legacy's "Download", saving
+// The zone file of a diagnostics result (FR-067, SC-009): the classic "Download zone file", saving
 // `<name>.txt` byte for byte, a copy button, and the text in a view that starts collapsed.
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { lt } from '@/i18n'
 import CopyButton from '@/shared/components/CopyButton.vue'
 import { ChevronDownIcon } from '@/shared/icons'
 import { downloadText } from '@/shared/platform/download'
@@ -39,7 +40,7 @@ function save() {
           :class="buttonVariants({ variant: 'outline' })"
           @click="save"
         >
-          {{ t('dns.diagnostics.zone.download') }}
+          {{ lt('diagnostics.download_zonefile') }}
         </button>
         <CopyButton
           :text="zoneFile"

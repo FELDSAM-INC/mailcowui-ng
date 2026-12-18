@@ -251,6 +251,17 @@ export const LEGACY_TEXTS: Readonly<Partial<Record<string, LegacyKey>>> = {
   'dns.mtaSts.sort.maxAge': 'edit.mta_sts_max_age',
   'dns.diagnostics.messages.matchedByAddressRecords': 'diagnostics.cname_from_a',
   'dns.diagnostics.messages.propagationDelay': 'diagnostics.dns_records_24hours',
+  // Feature 015: the states, groups and TLSA tags of the DNS check of mailcow 2026-12. On 2026-11
+  // the bundled snapshot supplies them; "not verified" is the app's own state (a new string).
+  'dns.diagnostics.states.ok': 'diagnostics.state_ok',
+  'dns.diagnostics.states.missing': 'diagnostics.state_missing',
+  'dns.diagnostics.states.different': 'diagnostics.state_different',
+  'dns.diagnostics.states.optional': 'diagnostics.state_optional',
+  'dns.diagnostics.groups.server': 'diagnostics.group_server',
+  'dns.diagnostics.groups.mailDelivery': 'diagnostics.group_delivery',
+  'dns.diagnostics.groups.clientSetup': 'diagnostics.group_clients',
+  'dns.diagnostics.tlsa.active': 'diagnostics.tlsa_active',
+  'dns.diagnostics.tlsa.standby': 'diagnostics.tlsa_standby',
   'dns.dkim.form.errors.selector.required': 'danger.dkim_domain_or_sel_invalid',
   'dns.dkim.form.errors.selector.tooLong': 'danger.dkim_domain_or_sel_invalid',
   'dns.dkim.form.errors.selector.invalidFormat': 'danger.dkim_domain_or_sel_invalid',

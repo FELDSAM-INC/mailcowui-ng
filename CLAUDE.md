@@ -53,6 +53,9 @@ below apply to every feature.
     unit suite and the three browser projects are CI's job, in parallel parts (constitution,
     "Short feedback loops"). A change to `.github/workflows/` is covered by
     `node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs`.
+  - Tests that add made-up keys, tokens or passwords: run `python3 scripts/security/check.py secrets`
+    before the push. CI's secret scan reads every commit, so a flagged test value blocks
+    publishing even after it is changed; a reviewed one is recorded in `.gitleaksignore`.
   - `scripts/contract/bump.sh <ref>` pins a new contract.
 - **Rules**:
   - No inline `<script>` or `<style>` and no static `style=""`, because of the strict CSP.

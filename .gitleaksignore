@@ -34,3 +34,7 @@ b691511f5a99b1fa8ec3fec4015c68bd02068a96:tests/unit/mocks/mailbox-handlers.spec.
 a0d8be24384d53ad67a4875a516a4543dc7affc6:src/api/generated/schema.ts:private-key:9972
 # contract/openapi.yaml — non-production fixture or documented placeholder
 a0d8be24384d53ad67a4875a516a4543dc7affc6:contract/openapi.yaml:private-key:22643
+# Reviewed 2026-12-18: the made-up EAB HMAC key of the ACME form's model test ("secret-key" in
+# base64), sent and expected back by buildPatch. Not a credential of any system.
+4da6e2d2acbfc1a2e682da13820eeb34b2be1e5b:tests/unit/features/system-settings/services/settings-model.spec.ts:generic-api-key:91
+4da6e2d2acbfc1a2e682da13820eeb34b2be1e5b:tests/unit/features/system-settings/services/settings-model.spec.ts:generic-api-key:102

@@ -26,7 +26,7 @@ ARG LIBEXPAT_MIN_VERSION=2.10.0-r0
 ARG LIBXSLT_MIN_VERSION=1.1.43-r4
 ARG LIBXML2_MIN_VERSION=2.13.9-r5
 ARG NGINX_MIN_VERSION=1.30.7-r0
-ARG BUSYBOX_MIN_VERSION=1.37.0-r32
+ARG BUSYBOX_MIN_VERSION=1.37.0-r35
 ARG OPENSSL_MIN_VERSION=3.5.10-r0
 # The upstream image pins these optional modules to its nginx patch version.
 # The static UI uses none of them. Keep its unprivileged nginx configuration.

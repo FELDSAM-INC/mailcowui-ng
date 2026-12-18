@@ -103,6 +103,23 @@ describe('installIdleTimer', () => {
     expect(ops).not.toContain('getIdentity')
   })
 
+  it('keeps a session whose idle lifetime is longer than a timer can wait', async () => {
+    // setTimeout waits 2^31 - 1 ms (24.8 days) at most; with a longer delay it fires at once.
+    const month = 30 * 86_400
+    const { store, queryClient, router } = await setup({ ...active, idleTimeout: month })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(store.idleWarningOpen).toBe(false)
+    expect(queryClient.getQueryData<Session>(queryKeys.session())?.state).toBe('active')
+    expect(router.currentRoute.value.name).not.toBe('sign-in')
+    // The warning and the end still come at their real times.
+    await vi.advanceTimersByTimeAsync(month * 1000 - 60_000 - 121_000)
+    expect(store.idleWarningOpen).toBe(false)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(store.idleWarningOpen).toBe(true)
+    await vi.advanceTimersByTimeAsync(120_000)
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('sign-in'))
+  })
+
   it('does nothing while nobody is signed in', async () => {
     const { store } = await setup({ ...active, state: 'anonymous' })
     await vi.advanceTimersByTimeAsync(700_000)

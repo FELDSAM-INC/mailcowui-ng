@@ -15,6 +15,12 @@ import { useSessionStore } from './store'
 /** The warning opens this many seconds before the idle deadline. */
 export const IDLE_WARNING_SECONDS = 120
 
+/**
+ * The longest delay a browser timer takes (2^31 - 1 ms, 24.8 days). A longer one fires at once,
+ * which ended a session with a longer idle lifetime on the spot.
+ */
+export const MAX_TIMER_DELAY = 2 ** 31 - 1
+
 /** Epoch ms at which the server ends an idle session. */
 export function idleDeadline(lastActivityAt: number, idleTimeout: number): number {
   return lastActivityAt + idleTimeout * 1000
@@ -51,8 +57,9 @@ export function installIdleTimer(ctx: SessionContext): () => void {
     }
     const warnAt = deadline - IDLE_WARNING_SECONDS * 1000
     if (warnAt <= now) store.idleWarningOpen = true
-    else warnTimer = setTimeout(() => (store.idleWarningOpen = true), warnAt - now)
-    expireTimer = setTimeout(expire, deadline - now)
+    else warnTimer = setTimeout(schedule, Math.min(warnAt - now, MAX_TIMER_DELAY))
+    // Each timer only looks again: after the longest possible wait the deadline may still be ahead.
+    expireTimer = setTimeout(schedule, Math.min(deadline - now, MAX_TIMER_DELAY))
   }
 
   const stopWatch = watch([() => store.lastActivityAt, () => store.idleTimeout], schedule)

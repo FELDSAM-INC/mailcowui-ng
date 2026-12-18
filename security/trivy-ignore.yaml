@@ -9,18 +9,18 @@
 vulnerabilities:
   - id: CVE-2026-124747
     purls:
-      - "pkg:apk/alpine/busybox@1.37.0-r32?arch=aarch64"
-      - "pkg:apk/alpine/busybox-binsh@1.37.0-r32?arch=aarch64"
-      - "pkg:apk/alpine/ssl_client@1.37.0-r32?arch=aarch64"
+      - 'pkg:apk/alpine/busybox@1.37.0-r32?arch=aarch64'
+      - 'pkg:apk/alpine/busybox-binsh@1.37.0-r32?arch=aarch64'
+      - 'pkg:apk/alpine/ssl_client@1.37.0-r32?arch=aarch64'
     statement: >-
       Heap overflow in busybox wget while it resumes an FTP download. The image runs wget only
       for its health check, an HTTP request to its own port.
     expired_at: 2027-01-08
   - id: CVE-2026-38754
     purls:
-      - "pkg:apk/alpine/busybox@1.37.0-r32?arch=aarch64"
-      - "pkg:apk/alpine/busybox-binsh@1.37.0-r32?arch=aarch64"
-      - "pkg:apk/alpine/ssl_client@1.37.0-r32?arch=aarch64"
+      - 'pkg:apk/alpine/busybox@1.37.0-r32?arch=aarch64'
+      - 'pkg:apk/alpine/busybox-binsh@1.37.0-r32?arch=aarch64'
+      - 'pkg:apk/alpine/ssl_client@1.37.0-r32?arch=aarch64'
     statement: >-
       Heap overflow in the busybox shell while it splits words. The image uses the shell for
       nginx's start scripts only, which read no input from visitors.

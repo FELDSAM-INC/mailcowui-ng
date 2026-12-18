@@ -818,14 +818,7 @@ export {
 
 export { componentsParametersRspamdSettingsRuleSortValues } from './generated/schema'
 
-// Feature 015, the DNS check of mailcow 2026-12. The pinned contract still lists `group`, `state`
-// and `tlsa` of a check and `stateSummary` of a result as optional; the final contract requires
-// them and the API always sends them (the app and the API ship as a pinned pair). They are
-// required here, so that nothing has to change when that contract is pinned: these two types then
-// equal the generated ones. `runDiagnostics` is the one place that reads the generated type.
-type Sent<T, K extends keyof T> = Omit<T, K> & Required<Pick<T, K>>
-export type DnsCheck = Sent<components['schemas']['DnsCheck'], 'group' | 'state' | 'tlsa'>
-export type DnsDiagnosticsResult = Omit<
-  Sent<components['schemas']['DnsDiagnosticsResult'], 'stateSummary'>,
-  'checks'
-> & { checks: DnsCheck[] }
+// Feature 015, the DNS check of mailcow 2026-12: `group`, `state` and `tlsa` of a check and
+// `stateSummary` of a result.
+export type DnsCheck = components['schemas']['DnsCheck']
+export type DnsDiagnosticsResult = components['schemas']['DnsDiagnosticsResult']

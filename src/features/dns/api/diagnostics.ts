@@ -61,9 +61,7 @@ export async function runDiagnostics(
     })
     storeRateLimit(client, rateLimitFromHeaders(response.headers))
     if (!data) throw new DiagnosticsTimeout(seconds)
-    // The API always sends what the pinned contract still lists as optional (see `DnsCheck` in
-    // `@/api`); this is the one place that says so.
-    return { result: data.data as DnsDiagnosticsResult, receivedAt: Date.now() }
+    return { result: data.data, receivedAt: Date.now() }
   } catch (error) {
     if (controller.signal.aborted) throw new DiagnosticsTimeout(seconds)
     if (isApiProblem(error)) {

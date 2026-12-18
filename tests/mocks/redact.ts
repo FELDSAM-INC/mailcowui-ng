@@ -3,7 +3,8 @@
 function sensitive(name: string): boolean {
   const key = name.replace(/[-_]/g, '').toLowerCase()
   return (
-    /(?:password|secret|token|credential|privatekey|apikey|userkey)$/.test(key) ||
+    // UI 015: `ACME_EAB_HMAC_KEY` and `ACME_DNS_CREDENTIALS` of a service settings change.
+    /(?:password|secret|token|credentials?|privatekey|apikey|userkey|hmackey)$/.test(key) ||
     ['code', 'otp', 'state', 'authorization', 'cookie'].includes(key)
   )
 }

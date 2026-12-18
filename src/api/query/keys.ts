@@ -451,6 +451,10 @@ export const queryKeys = {
     ipCheck: () => ['system-settings', 'ip-check'] as const,
     passwordResetNotification: () => ['system-settings', 'password-reset-notification'] as const,
     quotaNotification: () => ['system-settings', 'quota-notification'] as const,
+    // UI 015: what a service publishes. The reads hold no secret; changes never pass a cache.
+    serviceSettings: (service: string) => ['system-settings', 'services', service] as const,
+    serviceStatus: (service: string) => ['system-settings', 'services', service, 'status'] as const,
+    acmeCertificateAuthorities: () => ['system-settings', 'acme-certificate-authorities'] as const,
   },
   quotaNotificationRecipients: (domain: string) =>
     ['quota-notification-recipients', domain.toLowerCase()] as const,

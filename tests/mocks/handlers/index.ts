@@ -12,6 +12,7 @@ import { settingsBrandingHandlers } from './settings-branding'
 import { massMailHandlers } from './mass-mail'
 import { settingsServerHandlers } from './settings-server'
 import { settingsRspamdHandlers } from './settings-rspamd'
+import { settingsServiceHandlers } from './settings-services'
 import { settingsPasswordHandlers } from './settings-password'
 // Mock API handlers (research R22), shared by every transport: Vitest (msw/node), the Node mock
 // server for development, end-to-end tests and Lighthouse.
@@ -160,6 +161,8 @@ export const areaHandlers: RequestHandler[] = [
   ...licenseHandlers,
   ...settingsRspamdHandlers,
   ...regexMapHandlers,
+  // UI 015
+  ...settingsServiceHandlers,
 ]
 
 export type StateResolver = (request: Request) => ScenarioState | null

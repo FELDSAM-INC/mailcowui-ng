@@ -822,3 +822,23 @@ export { componentsParametersRspamdSettingsRuleSortValues } from './generated/sc
 // `stateSummary` of a result.
 export type DnsCheck = components['schemas']['DnsCheck']
 export type DnsDiagnosticsResult = components['schemas']['DnsDiagnosticsResult']
+
+// UI 015: the settings a service container publishes and the ACME service (mailcow 2026-12).
+export type {
+  AcmeCaCertificate,
+  AcmeCertificate,
+  AcmeCertificateAuthority,
+  AcmeCertificateFolder,
+  AcmeStatus,
+  AcmeTlsaStatus,
+  ServiceCredentialField,
+  ServiceCredentialInput,
+  ServiceJob,
+  ServiceJobRun,
+  ServiceSetting,
+  ServiceSettingChoice,
+  ServiceSettingCredentials,
+  ServiceSettings,
+  ServiceSettingsPatch,
+  ServiceStatus,
+} from './generated/schema'

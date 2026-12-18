@@ -12612,6 +12612,13 @@ export interface components {
             /** @description Version-dependent server capabilities, separate from account permissions. */
             features?: {
                 legacyApiKeys?: boolean;
+                /**
+                 * @description Whether the installation offers service settings (mailcow 2026-12): the same fact as
+                 *     `serviceSettings` of `GET /capabilities/settings`, here for every role, so that a
+                 *     client can build its navigation from the identity alone. The operations themselves
+                 *     stay limited to administrators.
+                 */
+                serviceSettings?: boolean;
                 syncSources?: boolean;
             };
             /**

@@ -48,6 +48,11 @@ below apply to every feature.
     `API_PROXY_TARGET`.
   - `npm run lint`, `typecheck`, `test:unit`, `test:e2e`, `test:smoke`, `i18n:check`,
     `contract:check`, `build`, `budget:check` and `lhci`.
+  - Before a push, run the specs of what you changed (`npx vitest run tests/unit/<path>`), `lint`,
+    `format:check` and `typecheck`, and a browser story only for the screens you changed. The whole
+    unit suite and the three browser projects are CI's job, in parallel parts (constitution,
+    "Short feedback loops"). A change to `.github/workflows/` is covered by
+    `node --test scripts/security/*.test.mjs scripts/ci/*.test.mjs`.
   - `scripts/contract/bump.sh <ref>` pins a new contract.
 - **Rules**:
   - No inline `<script>` or `<style>` and no static `style=""`, because of the strict CSP.

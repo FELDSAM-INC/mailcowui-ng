@@ -1,4 +1,14 @@
 <!--
+Sync Impact Report (2.1.0)
+- Version change: 2.0.0 → 2.1.0 (MINOR: new guidance in Development Workflow & Quality Gates)
+- Added: "Short feedback loops": targeted local checks, CI on `main` as the one full gate with
+  the unit suite and each browser project in parallel parts, a 15-minute budget for the workflow,
+  one push per batch, the day-dependent gates first, release scans after green CI, and the
+  maintainer's check of `latest` before a release.
+- Governance: the owner decisions of 2026-12-13 and 2026-12-18 are recorded.
+- Principles: unchanged. VI (Test-First) still holds: what moved is where the whole suite runs.
+- Templates: no change. `README.md` and `CLAUDE.md` describe the split run.
+
 Sync Impact Report (1.4.0)
 - Version change: 1.3.0 → 1.4.0 (MINOR: a new, owner-approved exception)
 - Modified: I (one request to another origin) and Technology & Architecture Constraints (the
@@ -212,6 +222,26 @@ follows are in `docs/conventions.md`, "Translations and forms".
   - dependency vulnerability scan
 - A feature is done when its legacy screens are matched or improved, the parity notes are in the
   spec, and its legacy form map is in the plan.
+- **Short feedback loops.** The gates above stay; the way to them is kept as short as they allow.
+  - *Locally*, run the specs of what changed (`npx vitest run tests/unit/<path>`), lint, the
+    format check and the type check, and push. A browser story is run for the screens that
+    changed, on the production build. The whole unit suite and the three browser projects are not
+    run before a push; the exception is a change that reaches everything, such as a new framework
+    or build tool version.
+  - *CI on `main` is the one full gate.* It runs the unit suite as parallel parts and checks
+    coverage on their joined report, and it runs each browser project as parallel parts. A
+    release tag gives the image that CI built for the commit its version tag; nothing is built or
+    tested again.
+  - *The workflow on `main` finishes in under 15 minutes.* A job that grows past that is split,
+    not waited for.
+  - *One push for one batch of work.* A push to `main` cancels the run in progress, so related
+    commits go up together, and never while a run is about to publish an image someone waits for.
+  - *The gates that depend on the day are looked at first.* The dependency audit and the image
+    vulnerability scan change with new advisories, not with the code. Before release work they are
+    run on the published image, so that the fix is in the first push and not in a third CI run.
+  - *Release scans follow green CI*, on the exact commits that ship (`AGENTS.md`): a failed run
+    means a new commit and a new scan.
+  - *The maintainer tries `latest` on the staging mailcow before a release is tagged.*
 - **Git**: commit directly to `main`, with no feature branches and no pull requests. Parallel implementation
   may use short-lived local git worktrees on temporary local branches (`wt/NNN`), each rebased onto
   `main` and fast-forwarded when its gates are green, then deleted. Such branches are never pushed,
@@ -243,6 +273,10 @@ follows are in `docs/conventions.md`, "Translations and forms".
 - Owner decision on 2026-10-19: lower the Lighthouse mobile performance threshold from 90 to
   80 because 90 is too strict for the current release. Accessibility remains at least 90, and
   the 200 KB initial JavaScript budget and mobile test conditions remain unchanged (2.0.0).
+- Owner decisions on 2026-12-13 and 2026-12-18 (added in 2.1.0): CI on `main` is the one full
+  gate and a release tag promotes its image; the workflow is to be as short as the gates allow
+  ("optimal workflow, as short and fast as possible"), which the "Short feedback loops" rules
+  spell out; a release follows the maintainer's check of `latest` on the staging mailcow.
 - Agent runtime guidance lives in `CLAUDE.md` and MUST NOT contradict this document.
 
-**Version**: 2.0.0 | **Ratified**: 2026-10-18 | **Last Amended**: 2026-10-19
+**Version**: 2.1.0 | **Ratified**: 2026-10-18 | **Last Amended**: 2026-12-18

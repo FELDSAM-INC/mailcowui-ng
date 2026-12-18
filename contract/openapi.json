@@ -8550,7 +8550,7 @@
           "DNS diagnostics"
         ],
         "summary": "Run DNS diagnostics for a domain or alias domain",
-        "description": "Looks up every DNS record the name needs (MX, autodiscover and autoconfig, MTA-STS when the\npolicy that applies is active, SPF, DMARC, DKIM when the name has a key, and the service\nrecords of non-standard ports), compares each with the value expected from the server's\nconfiguration, and returns one structured check per record plus a zone file. Administrators\nfirst get the server-wide checks: the host name's IPv4 and IPv6 addresses, their reverse names\nand the TLSA record for SMTP on port 25. Domain administrators reach the domains assigned to\nthem and their alias domains, without the server-wide checks. For an alias domain, the MTA-STS\nchecks expect its target domain's policy.\n\nLookups use the same recursive resolver as mailcow's mail services. Each lookup gives up after\n5 seconds and the whole run returns within 30 seconds: checks still open then report\n`lookupFailed` with reason `runTimeout`. DNS changes can take up to 24 hours to show. A run\nchanges nothing and is not audited.\n\nEach caller (user or API key) may start 10 runs per minute; every response carries\n`RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. The server's public addresses\nand certificate digest may be reused for up to 10 minutes.\n",
+        "description": "Looks up every DNS record the name needs (MX, autodiscover and autoconfig, MTA-STS when the\npolicy that applies is active, SPF, DMARC, DKIM when the name has a key, and the service\nrecords of non-standard ports), compares each with the value expected from the server's\nconfiguration, and returns one structured check per record plus a zone file. Administrators\nfirst get the server-wide checks: the host name's IPv4 and IPv6 addresses, their reverse names\nand the TLSA records for SMTP on port 25. Domain administrators reach the domains assigned to\nthem and their alias domains, without the server-wide checks. For an alias domain, the MTA-STS\nchecks expect its target domain's policy.\n\nEach check carries its group (server, mail delivery, client setup) and its state (OK, missing,\ndifferent, optional, not verified), and the result counts the checks per state, as mailcow's\nown DNS check presents them since 2026-12. The API does so on every mailcow release it\nsupports.\n\nThe TLSA record of the key the server presents is the active one, with the key's type when\nmailcow's ACME client manages it. It is optional as long as the host publishes no TLSA record;\nonce it publishes any and the active one is not among them, the check is missing and says that\nDANE fails. Where the ACME client has published the records of its keys (mailcow 2026-12 and\nlater), the record of its other key is listed as an optional standby record for switching the\nkey type.\n\nLookups use the same recursive resolver as mailcow's mail services. Each lookup gives up after\n5 seconds and the whole run returns within 30 seconds: checks still open then report\n`lookupFailed` with reason `runTimeout`. DNS changes can take up to 24 hours to show. A run\nchanges nothing and is not audited.\n\nEach caller (user or API key) may start 10 runs per minute; every response carries\n`RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. The server's public addresses\nand certificate digest may be reused for up to 10 minutes.\n",
         "security": [
           {
             "sessionCookie": []
@@ -34810,9 +34810,18 @@
           }
         }
       },
+      "DnsCheckGroup": {
+        "type": "string",
+        "description": "Group of a DNS record check, as mailcow's DNS check groups its records since 2026-12.\n- `server`: the server-wide records (A, AAAA, PTR and TLSA), which only administrators get.\n- `mailDelivery`: what delivering mail to the name needs: MX, the MTA-STS host, record and TLS\n  reporting, SPF, DMARC and DKIM.\n- `clientSetup`: what mail clients use to find their settings: autodiscover, autoconfig and the\n  service (SRV) records.\n",
+        "enum": [
+          "server",
+          "mailDelivery",
+          "clientSetup"
+        ]
+      },
       "DnsCheckStatus": {
         "type": "string",
-        "description": "Status of one DNS record check.\n- `match`: a found value equals the expected value.\n- `mismatch`: records were found, but none equals the expected value.\n- `missing`: the name has no record of that type.\n- `lookupFailed`: the lookup failed, was refused, failed validation or timed out.\n- `informational`: records were found for a check that has no exact expected value (DMARC, TLS\n  reporting).\n- `expectedUnknown`: the expected value could not be determined, for example because the\n  server's public address or its certificate could not be read.\n\nOptional checks report their real status; their `optional` flag tells clients not to treat a\nmissing record as an error.\n",
+        "description": "Status of one DNS record check.\n- `match`: a found value equals the expected value.\n- `mismatch`: records were found, but none equals the expected value.\n- `missing`: the name has no record of that type.\n- `lookupFailed`: the lookup failed, was refused, failed validation or timed out.\n- `informational`: records were found for a check that has no exact expected value (DMARC, TLS\n  reporting).\n- `expectedUnknown`: the expected value could not be determined, for example because the\n  server's public address or its certificate could not be read.\n\nOptional checks report their real status; their `optional` flag tells clients not to treat a\nmissing record as an error.\n\nA TLSA check asks whether its own record is among the TLSA records the host publishes: `match`\nwhen it is, `missing` when it is not, also when the host publishes other TLSA records (`found`\nlists them). TLSA checks never report `mismatch`.\n",
         "enum": [
           "match",
           "mismatch",
@@ -34820,6 +34829,17 @@
           "lookupFailed",
           "informational",
           "expectedUnknown"
+        ]
+      },
+      "DnsCheckState": {
+        "type": "string",
+        "description": "State of a DNS record check as mailcow's DNS check presents it since 2026-12 (OK, Missing,\nDifferent, Optional). It follows from `status` and `optional`:\n- `ok`: the expected record is published (`match`), or records were found for a check without an\n  exact expected value (`informational`).\n- `missing`: a record that is needed is not published (`missing`, not optional).\n- `different`: records were found, but none equals the expected value (`mismatch`).\n- `optional`: a record that need not be published is not published (`missing`, optional).\n- `notVerified`: the check could not be made (`lookupFailed`, `expectedUnknown`). mailcow's own\n  page has no such state; `status` and `reason` say what happened.\n",
+        "enum": [
+          "ok",
+          "missing",
+          "different",
+          "optional",
+          "notVerified"
         ]
       },
       "DnsCheckMessageCode": {
@@ -34874,6 +34894,44 @@
           }
         }
       },
+      "DnsCheckTlsa": {
+        "type": "object",
+        "description": "Which key a TLSA check belongs to. A host may publish several TLSA records, so each check asks\nwhether its own record is among them.\n",
+        "required": [
+          "role",
+          "keyType",
+          "daneFails"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "active",
+              "standby"
+            ],
+            "description": "- `active`: the record of the key the server presents on SMTP port 25 now. Once the host\n  publishes TLSA records (DANE is in use), this record must be among them.\n- `standby`: the record of another key of mailcow's ACME client, for switching the key\n  type. Published in addition to the active record, it keeps DANE valid when the key type\n  changes. It is always optional.\n"
+          },
+          "keyType": {
+            "description": "Type of the key, as mailcow's ACME client names its keys (`rsa` or `ecdsa` today); clients\nshow a type they do not know as given. `null` on the active record when the presented key is\nnone of the ACME client's keys, or when the ACME client has published none (mailcow before\n2026-12, or a certificate it does not manage).\n",
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9]{1,16}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "ecdsa"
+            ]
+          },
+          "daneFails": {
+            "type": "boolean",
+            "description": "`true` on the active record when the host publishes TLSA records and this one is not among\nthem: senders that validate DANE then do not deliver to the server. `false` while the\npresented key or the published records are not known (`expectedUnknown`, `lookupFailed`), and\nalways on a standby record.\n"
+          }
+        }
+      },
       "DnsCheck": {
         "type": "object",
         "description": "One expected DNS record, compared with what mailcow's recursive resolver returns. Values are given\nin comparison form: host names in lower case without a trailing dot, IPv6 addresses in full\n(expanded) form as legacy shows them, SRV records as `<target> <port>` (priority and weight are not\ncompared), TLSA records as `<usage> <selector> <matching type> <hex data>`, MX records as the host\nname (the preference is not compared), and TXT records with their strings joined.\n",
@@ -34894,12 +34952,13 @@
           "id": {
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*(:[A-Za-z0-9._-]+)?$",
-            "description": "Stable check identifier, unique within a result. Server-wide checks: `a`, `ptr:ipv4`, `aaaa`,\n`ptr:ipv6`, `tlsa:25`. Checks of the name: `mx`, `autodiscover`, `srv:autodiscover`,\n`autoconfig`, `mta-sts`, `mta-sts-record`, `tls-rpt`, `spf`, `dmarc`, `dkim:<selector>`,\n`srv:pop3`, `srv:pop3s`, `srv:imap`, `srv:imaps`, `srv:submission`, `srv:smtps`, `srv:sieve`.\nWhen the stored DKIM key cannot be read, its check has the identifier `dkim` and the status\n`expectedUnknown`. Later releases may add identifiers.\n",
+            "description": "Stable check identifier, unique within a result. Server-wide checks: `a`, `ptr:ipv4`, `aaaa`,\n`ptr:ipv6`, `tlsa:25` (the TLSA record of the key the server presents) and\n`tlsa-standby:25-<key type>` (the TLSA record of another key of mailcow's ACME client, for\nexample `tlsa-standby:25-rsa`). Checks of the name: `mx`, `autodiscover`, `srv:autodiscover`,\n`autoconfig`, `mta-sts`, `mta-sts-record`, `tls-rpt`, `spf`, `dmarc`, `dkim:<selector>`,\n`srv:pop3`, `srv:pop3s`, `srv:imap`, `srv:imaps`, `srv:submission`, `srv:smtps`, `srv:sieve`.\nWhen the stored DKIM key cannot be read, its check has the identifier `dkim` and the status\n`expectedUnknown`. Later releases may add identifiers.\n",
             "examples": [
               "mx",
               "dkim:dkim",
               "srv:imaps",
-              "tlsa:25"
+              "tlsa:25",
+              "tlsa-standby:25-rsa"
             ]
           },
           "scope": {
@@ -34909,6 +34968,9 @@
               "domain"
             ],
             "description": "`server` for the server-wide checks (administrators only), `domain` for the checks of the name."
+          },
+          "group": {
+            "$ref": "#/components/schemas/DnsCheckGroup"
           },
           "recordName": {
             "type": "string",
@@ -34933,9 +34995,12 @@
           "status": {
             "$ref": "#/components/schemas/DnsCheckStatus"
           },
+          "state": {
+            "$ref": "#/components/schemas/DnsCheckState"
+          },
           "optional": {
             "type": "boolean",
-            "description": "`true` for records whose content is up to the operator (SPF, DMARC, TLS reporting)."
+            "description": "`true` when the record need not be published: records whose content is up to the operator\n(SPF, DMARC, TLS reporting), a standby TLSA record, and the active TLSA record as long as the\nhost publishes no TLSA record at all (DANE is not in use).\n"
           },
           "expected": {
             "description": "The exact expected value in comparison form, or `null` for checks that only give guidance\n(SPF, DMARC, TLS reporting) and when the expected value is unknown.\n",
@@ -34953,7 +35018,7 @@
           },
           "found": {
             "type": "array",
-            "description": "Every value found, in comparison form. Empty when nothing was found.",
+            "description": "Every value found, in comparison form. Empty when nothing was found. A TLSA check lists every\nTLSA record the host publishes.\n",
             "items": {
               "type": "string"
             }
@@ -34981,6 +35046,17 @@
             "items": {
               "$ref": "#/components/schemas/DnsCheckMessage"
             }
+          },
+          "tlsa": {
+            "description": "For a TLSA check, the key its record belongs to; `null` for every other check.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DnsCheckTlsa"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -35120,9 +35196,42 @@
               }
             }
           },
+          "stateSummary": {
+            "type": "object",
+            "description": "Number of checks per state, as the count summary of mailcow's DNS check shows them since\n2026-12. The counts add up to the number of checks.\n",
+            "required": [
+              "ok",
+              "missing",
+              "different",
+              "optional",
+              "notVerified"
+            ],
+            "properties": {
+              "ok": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "missing": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "different": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "optional": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "notVerified": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
           "checks": {
             "type": "array",
-            "description": "The checks in legacy's order, server-wide checks first.",
+            "description": "The checks by group, as mailcow lists them since 2026-12: the server-wide checks first, then\nmail delivery, then client setup, and inside a group in legacy's order.\n",
             "items": {
               "$ref": "#/components/schemas/DnsCheck"
             }
@@ -51314,7 +51423,7 @@
         }
       },
       "DkimKeyConflict": {
-        "description": "The key cannot be changed in its current state. Possible types:\n- `/api/v2/problems/dkim-key-exists`: the name (for a copy, the target) already has a key, complete\n  or not, and the request does not ask to overwrite. Concurrent requests for a name without a key\n  are serialised: exactly one succeeds and the others get this problem.\n- `about:blank`: the source of a copy has an incomplete key (see `detail`).\n",
+        "description": "The key cannot be changed in its current state. Possible types:\n- `/api/v2/problems/dkim-key-exists`: the name (for a copy, the target) already has a key, complete\n  or not, and the request does not ask to overwrite. Concurrent requests for a name without a key\n  are serialised: exactly one succeeds and the others get this problem.\n- `about:blank`: the source of a copy has an incomplete key, or the key name `<selector>.<name>`\n  under which the private key is stored already belongs to the key of another name (the selector\n  `dkim.sub` of `example.org` and the selector `dkim` of `sub.example.org` name the same key). The\n  other key is never replaced, with or without `overwrite`; use another selector (see `detail`).\n",
         "content": {
           "application/problem+json": {
             "schema": {

@@ -1654,9 +1654,21 @@ export interface paths {
          *     records of non-standard ports), compares each with the value expected from the server's
          *     configuration, and returns one structured check per record plus a zone file. Administrators
          *     first get the server-wide checks: the host name's IPv4 and IPv6 addresses, their reverse names
-         *     and the TLSA record for SMTP on port 25. Domain administrators reach the domains assigned to
+         *     and the TLSA records for SMTP on port 25. Domain administrators reach the domains assigned to
          *     them and their alias domains, without the server-wide checks. For an alias domain, the MTA-STS
          *     checks expect its target domain's policy.
+         *
+         *     Each check carries its group (server, mail delivery, client setup) and its state (OK, missing,
+         *     different, optional, not verified), and the result counts the checks per state, as mailcow's
+         *     own DNS check presents them since 2026-12. The API does so on every mailcow release it
+         *     supports.
+         *
+         *     The TLSA record of the key the server presents is the active one, with the key's type when
+         *     mailcow's ACME client manages it. It is optional as long as the host publishes no TLSA record;
+         *     once it publishes any and the active one is not among them, the check is missing and says that
+         *     DANE fails. Where the ACME client has published the records of its keys (mailcow 2026-12 and
+         *     later), the record of its other key is listed as an optional standby record for switching the
+         *     key type.
          *
          *     Lookups use the same recursive resolver as mailcow's mail services. Each lookup gives up after
          *     5 seconds and the whole run returns within 30 seconds: checks still open then report
@@ -10612,13 +10624,19 @@ export interface components {
              * @example mail.example.org 993
              */
             expected: string | null;
-            /** @description Every value found, in comparison form. Empty when nothing was found. */
+            /**
+             * @description Every value found, in comparison form. Empty when nothing was found. A TLSA check lists every
+             *     TLSA record the host publishes.
+             */
             found: string[];
+            group?: components["schemas"]["DnsCheckGroup"];
             /** @description What to publish, for checks without an exact expected value. */
             guidance: components["schemas"]["DnsCheckMessage"][];
             /**
              * @description Stable check identifier, unique within a result. Server-wide checks: `a`, `ptr:ipv4`, `aaaa`,
-             *     `ptr:ipv6`, `tlsa:25`. Checks of the name: `mx`, `autodiscover`, `srv:autodiscover`,
+             *     `ptr:ipv6`, `tlsa:25` (the TLSA record of the key the server presents) and
+             *     `tlsa-standby:25-<key type>` (the TLSA record of another key of mailcow's ACME client, for
+             *     example `tlsa-standby:25-rsa`). Checks of the name: `mx`, `autodiscover`, `srv:autodiscover`,
              *     `autoconfig`, `mta-sts`, `mta-sts-record`, `tls-rpt`, `spf`, `dmarc`, `dkim:<selector>`,
              *     `srv:pop3`, `srv:pop3s`, `srv:imap`, `srv:imaps`, `srv:submission`, `srv:smtps`, `srv:sieve`.
              *     When the stored DKIM key cannot be read, its check has the identifier `dkim` and the status
@@ -10627,10 +10645,15 @@ export interface components {
              * @example dkim:dkim
              * @example srv:imaps
              * @example tlsa:25
+             * @example tlsa-standby:25-rsa
              */
             id: string;
             notes: components["schemas"]["DnsCheckMessage"][];
-            /** @description `true` for records whose content is up to the operator (SPF, DMARC, TLS reporting). */
+            /**
+             * @description `true` when the record need not be published: records whose content is up to the operator
+             *     (SPF, DMARC, TLS reporting), a standby TLSA record, and the active TLSA record as long as the
+             *     host publishes no TLSA record at all (DANE is not in use).
+             */
             optional: boolean;
             /** @description Why the check has its status, where a reason applies; otherwise `null`. */
             reason: components["schemas"]["DnsCheckMessage"] | null;
@@ -10646,8 +10669,21 @@ export interface components {
              * @enum {string}
              */
             scope: "server" | "domain";
+            state?: components["schemas"]["DnsCheckState"];
             status: components["schemas"]["DnsCheckStatus"];
+            /** @description For a TLSA check, the key its record belongs to; `null` for every other check. */
+            tlsa?: components["schemas"]["DnsCheckTlsa"] | null;
         };
+        /**
+         * @description Group of a DNS record check, as mailcow's DNS check groups its records since 2026-12.
+         *     - `server`: the server-wide records (A, AAAA, PTR and TLSA), which only administrators get.
+         *     - `mailDelivery`: what delivering mail to the name needs: MX, the MTA-STS host, record and TLS
+         *       reporting, SPF, DMARC and DKIM.
+         *     - `clientSetup`: what mail clients use to find their settings: autodiscover, autoconfig and the
+         *       service (SRV) records.
+         * @enum {string}
+         */
+        DnsCheckGroup: "server" | "mailDelivery" | "clientSetup";
         /** @description One reason, note or guidance item of DNS diagnostics. */
         DnsCheckMessage: {
             code: components["schemas"]["DnsCheckMessageCode"];
@@ -10713,6 +10749,19 @@ export interface components {
          */
         DnsCheckMessageCode: "lookupTimeout" | "runTimeout" | "lookupError" | "publicAddressUnknown" | "certificateUnavailable" | "dkimKeyUnavailable" | "hostIsAlias" | "dkimPublicKeyDiffers" | "spfMultipleRecords" | "spfTooManyLookups" | "spfTooManyVoidLookups" | "spfNotPass" | "spfError" | "matchedByAddressRecords" | "nullServiceRecord" | "noPublicIpv6" | "serverChecksOmitted" | "propagationDelay" | "spfAuthorizeAddresses" | "spfSuggestedRecord" | "spfSyntaxReference" | "dmarcPublishPolicy" | "tlsReportingPublishRecord";
         /**
+         * @description State of a DNS record check as mailcow's DNS check presents it since 2026-12 (OK, Missing,
+         *     Different, Optional). It follows from `status` and `optional`:
+         *     - `ok`: the expected record is published (`match`), or records were found for a check without an
+         *       exact expected value (`informational`).
+         *     - `missing`: a record that is needed is not published (`missing`, not optional).
+         *     - `different`: records were found, but none equals the expected value (`mismatch`).
+         *     - `optional`: a record that need not be published is not published (`missing`, optional).
+         *     - `notVerified`: the check could not be made (`lookupFailed`, `expectedUnknown`). mailcow's own
+         *       page has no such state; `status` and `reason` say what happened.
+         * @enum {string}
+         */
+        DnsCheckState: "ok" | "missing" | "different" | "optional" | "notVerified";
+        /**
          * @description Status of one DNS record check.
          *     - `match`: a found value equals the expected value.
          *     - `mismatch`: records were found, but none equals the expected value.
@@ -10725,9 +10774,43 @@ export interface components {
          *
          *     Optional checks report their real status; their `optional` flag tells clients not to treat a
          *     missing record as an error.
+         *
+         *     A TLSA check asks whether its own record is among the TLSA records the host publishes: `match`
+         *     when it is, `missing` when it is not, also when the host publishes other TLSA records (`found`
+         *     lists them). TLSA checks never report `mismatch`.
          * @enum {string}
          */
         DnsCheckStatus: "match" | "mismatch" | "missing" | "lookupFailed" | "informational" | "expectedUnknown";
+        /**
+         * @description Which key a TLSA check belongs to. A host may publish several TLSA records, so each check asks
+         *     whether its own record is among them.
+         */
+        DnsCheckTlsa: {
+            /**
+             * @description `true` on the active record when the host publishes TLSA records and this one is not among
+             *     them: senders that validate DANE then do not deliver to the server. `false` while the
+             *     presented key or the published records are not known (`expectedUnknown`, `lookupFailed`), and
+             *     always on a standby record.
+             */
+            daneFails: boolean;
+            /**
+             * @description Type of the key, as mailcow's ACME client names its keys (`rsa` or `ecdsa` today); clients
+             *     show a type they do not know as given. `null` on the active record when the presented key is
+             *     none of the ACME client's keys, or when the ACME client has published none (mailcow before
+             *     2026-12, or a certificate it does not manage).
+             * @example ecdsa
+             */
+            keyType: string | null;
+            /**
+             * @description - `active`: the record of the key the server presents on SMTP port 25 now. Once the host
+             *       publishes TLSA records (DANE is in use), this record must be among them.
+             *     - `standby`: the record of another key of mailcow's ACME client, for switching the key
+             *       type. Published in addition to the active record, it keeps DANE valid when the key type
+             *       changes. It is always optional.
+             * @enum {string}
+             */
+            role: "active" | "standby";
+        };
         /**
          * @description Result of one DNS diagnostics run for a domain or an alias domain. Nothing is stored and nothing is
          *     audited. Lookups use the same recursive resolver as mailcow's mail services, so the result shows
@@ -10737,7 +10820,10 @@ export interface components {
             aliasDomain: boolean;
             /** Format: date-time */
             checkedAt: string;
-            /** @description The checks in legacy's order, server-wide checks first. */
+            /**
+             * @description The checks by group, as mailcow lists them since 2026-12: the server-wide checks first, then
+             *     mail delivery, then client setup, and inside a group in legacy's order.
+             */
             checks: components["schemas"]["DnsCheck"][];
             /** @description Readable (Unicode) form of the name. */
             displayName: string;
@@ -10759,6 +10845,17 @@ export interface components {
             serverChecksIncluded: boolean;
             /** @example mail.example.org */
             serverHostname: string;
+            /**
+             * @description Number of checks per state, as the count summary of mailcow's DNS check shows them since
+             *     2026-12. The counts add up to the number of checks.
+             */
+            stateSummary?: {
+                different: number;
+                missing: number;
+                notVerified: number;
+                ok: number;
+                optional: number;
+            };
             /**
              * @description The operator's suggested SPF record (server setting, empty by default), or `null`.
              * @example v=spf1 mx a ~all
@@ -20509,7 +20606,10 @@ export interface components {
          *     - `/api/v2/problems/dkim-key-exists`: the name (for a copy, the target) already has a key, complete
          *       or not, and the request does not ask to overwrite. Concurrent requests for a name without a key
          *       are serialised: exactly one succeeds and the others get this problem.
-         *     - `about:blank`: the source of a copy has an incomplete key (see `detail`).
+         *     - `about:blank`: the source of a copy has an incomplete key, or the key name `<selector>.<name>`
+         *       under which the private key is stored already belongs to the key of another name (the selector
+         *       `dkim.sub` of `example.org` and the selector `dkim` of `sub.example.org` name the same key). The
+         *       other key is never replaced, with or without `overwrite`; use another selector (see `detail`).
          */
         DkimKeyConflict: {
             headers: {
@@ -24577,9 +24677,12 @@ export type DkimKeyState = components['schemas']['DkimKeyState'];
 export type DkimPrivateKey = components['schemas']['DkimPrivateKey'];
 export type DnsCapabilities = components['schemas']['DnsCapabilities'];
 export type DnsCheck = components['schemas']['DnsCheck'];
+export type DnsCheckGroup = components['schemas']['DnsCheckGroup'];
 export type DnsCheckMessage = components['schemas']['DnsCheckMessage'];
 export type DnsCheckMessageCode = components['schemas']['DnsCheckMessageCode'];
+export type DnsCheckState = components['schemas']['DnsCheckState'];
 export type DnsCheckStatus = components['schemas']['DnsCheckStatus'];
+export type DnsCheckTlsa = components['schemas']['DnsCheckTlsa'];
 export type DnsDiagnosticsResult = components['schemas']['DnsDiagnosticsResult'];
 export type Domain = components['schemas']['Domain'];
 export type DomainAddressSample = components['schemas']['DomainAddressSample'];
@@ -37577,8 +37680,11 @@ export const dkimKeyKindValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const dkimKeyStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DkimKeyState"]> = ["valid", "missing", "unused"];
 export const dnsCheckRecordTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DnsCheck"]["recordType"]> = ["A", "AAAA", "PTR", "TLSA", "MX", "CNAME", "SRV", "TXT"];
 export const dnsCheckScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DnsCheck"]["scope"]> = ["server", "domain"];
+export const dnsCheckGroupValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DnsCheckGroup"]> = ["server", "mailDelivery", "clientSetup"];
 export const dnsCheckMessageCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DnsCheckMessageCode"]> = ["lookupTimeout", "runTimeout", "lookupError", "publicAddressUnknown", "certificateUnavailable", "dkimKeyUnavailable", "hostIsAlias", "dkimPublicKeyDiffers", "spfMultipleRecords", "spfTooManyLookups", "spfTooManyVoidLookups", "spfNotPass", "spfError", "matchedByAddressRecords", "nullServiceRecord", "noPublicIpv6", "serverChecksOmitted", "propagationDelay", "spfAuthorizeAddresses", "spfSuggestedRecord", "spfSyntaxReference", "dmarcPublishPolicy", "tlsReportingPublishRecord"];
+export const dnsCheckStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DnsCheckState"]> = ["ok", "missing", "different", "optional", "notVerified"];
 export const dnsCheckStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DnsCheckStatus"]> = ["match", "mismatch", "missing", "lookupFailed", "informational", "expectedUnknown"];
+export const dnsCheckTlsaRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DnsCheckTlsa"]["role"]> = ["active", "standby"];
 export const domainAdminPermissionNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DomainAdminPermissionName"]> = ["syncjobs", "quarantine", "loginAs", "sogoAccess", "appPasswds", "bccMaps", "pushover", "filters", "ratelimit", "spamPolicy", "extendSenderAcl", "unlimitedQuota", "protocolAccess", "smtpIpAccess", "aliasDomains", "mailboxRelayhost", "domainRelayhost", "domainDesc", "aliasExternalGoto", "mailboxGroups"];
 export const domainBulkActionRequestActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DomainBulkActionRequest"]["action"]> = ["activate", "deactivate", "delete"];
 export const domainCreateRequestDkimKeySizeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DomainCreateRequest"]["dkimKeySize"]> = [1024, 2048, 3072, 4096];

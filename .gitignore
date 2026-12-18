@@ -6,6 +6,7 @@ node_modules/
 dist/
 dist-*/
 coverage/
+unit-parts/
 
 # Local env
 .env

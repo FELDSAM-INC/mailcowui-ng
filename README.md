@@ -123,7 +123,11 @@ npm run budget:check
 ```
 
 `test:unit` runs Vitest with coverage. To check only a changed component without a whole-project
-coverage run, use `npx vitest run tests/unit/<path>.spec.ts`. `typecheck` checks the project
+coverage run, use `npx vitest run tests/unit/<path>.spec.ts`; that, with lint and the type check,
+is what a change needs before a push. CI runs the suite as four parts side by side
+(`UNIT_TEST_PART=1 npm run test:unit -- --shard=1/4 --reporter=blob
+--outputFile.blob=unit-parts/part-1.json`) and checks coverage once, on their joined report
+(`npm run test:unit -- --mergeReports=unit-parts`). `typecheck` checks the project
 references, including tests. The production output is `dist/`; the static image removes hidden
 source maps before serving it. `budget:check` measures the built initial JavaScript against the
 200 KiB gzip limit and the configured lazy-chunk budgets.

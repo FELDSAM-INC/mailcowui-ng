@@ -79,7 +79,7 @@ test('the sole package writer scans the assembled index before logging into GHCR
 })
 
 test('browser and mandatory gates must pass and enabled optional gates may not fail', () => {
-  for (const gate of ['quality', 'build', 'e2e', 'image', 'security']) {
+  for (const gate of ['quality', 'unit', 'coverage', 'build', 'e2e', 'image', 'security']) {
     for (const result of ['failure', 'cancelled', 'skipped']) {
       assert.equal(enabled('push', 'refs/heads/main', { [gate]: result }), false)
     }
@@ -91,6 +91,27 @@ test('browser and mandatory gates must pass and enabled optional gates may not f
   assert.equal(
     enabled('push', 'refs/heads/main', { smoke: 'skipped', lighthouse: 'skipped' }),
     true,
+  )
+})
+
+test('the unit suite runs in four parts and coverage is checked on their joined report', () => {
+  const unit = job('unit')
+  const coverage = job('coverage')
+  assert.match(unit, /part: \[1, 2, 3, 4\]/)
+  assert.match(unit, /--shard=\$\{\{ matrix\.part \}\}\/4\n/)
+  assert.match(unit, /--outputFile\.blob=unit-parts\/part-\$\{\{ matrix\.part \}\}\.json\n/)
+  // A part reaches only its share of the code: its run must not judge coverage.
+  assert.match(unit, /UNIT_TEST_PART: '1'/)
+  assert.match(unit, /if-no-files-found: error/)
+  assert.match(coverage, /^    needs: unit$/m)
+  assert.doesNotMatch(coverage, /UNIT_TEST_PART|always\(\)\n    runs-on/)
+  // A missing part would otherwise pass as lower, but possibly still sufficient, coverage.
+  assert.match(coverage, /find unit-parts -name 'part-\*\.json' \| wc -l\)" -ne 4 \]/)
+  assert.match(coverage, /npm run test:unit -- --mergeReports=unit-parts /)
+  const config = readFileSync(new URL('../../vitest.config.ts', import.meta.url), 'utf8')
+  assert.match(
+    config,
+    /thresholds: process\.env\.UNIT_TEST_PART === '1' \? undefined : thresholds,/,
   )
 })
 

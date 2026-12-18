@@ -1,4 +1,28 @@
 # Exceptions require an exact ID, affected path/package, reason and expiration.
-# No accepted vulnerabilities or misconfigurations.
-vulnerabilities: []
+#
+# Alpine published no arm64 packages between 15 December 2026 and the release of 1.1.1, so the
+# fixed busybox (1.37.0-r35) exists for amd64 only and `apk upgrade` has nothing to install on
+# arm64. The exceptions below name the arm64 packages at the version Alpine still serves: the
+# same version on amd64, and any other version on arm64, keep failing the gate. Remove them and
+# raise BUSYBOX_MIN_VERSION in docker/Dockerfile once the arm64 packages are published; they
+# expire by themselves.
+vulnerabilities:
+  - id: CVE-2026-124747
+    purls:
+      - "pkg:apk/alpine/busybox@1.37.0-r32?arch=aarch64"
+      - "pkg:apk/alpine/busybox-binsh@1.37.0-r32?arch=aarch64"
+      - "pkg:apk/alpine/ssl_client@1.37.0-r32?arch=aarch64"
+    statement: >-
+      Heap overflow in busybox wget while it resumes an FTP download. The image runs wget only
+      for its health check, an HTTP request to its own port.
+    expired_at: 2027-01-08
+  - id: CVE-2026-38754
+    purls:
+      - "pkg:apk/alpine/busybox@1.37.0-r32?arch=aarch64"
+      - "pkg:apk/alpine/busybox-binsh@1.37.0-r32?arch=aarch64"
+      - "pkg:apk/alpine/ssl_client@1.37.0-r32?arch=aarch64"
+    statement: >-
+      Heap overflow in the busybox shell while it splits words. The image uses the shell for
+      nginx's start scripts only, which read no input from visitors.
+    expired_at: 2027-01-08
 misconfigurations: []

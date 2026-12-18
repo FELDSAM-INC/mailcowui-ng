@@ -22,11 +22,13 @@ FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb
 USER root
 # Apply available Alpine security fixes even when the upstream image tag has not been rebuilt.
 # Explicit floors also invalidate an older cached upgrade layer when security fixes land.
-ARG LIBEXPAT_MIN_VERSION=2.10.0-r0
+ARG LIBEXPAT_MIN_VERSION=2.11.0-r0
 ARG LIBXSLT_MIN_VERSION=1.1.43-r4
 ARG LIBXML2_MIN_VERSION=2.13.9-r5
 ARG NGINX_MIN_VERSION=1.30.7-r0
-ARG BUSYBOX_MIN_VERSION=1.37.0-r35
+# Alpine's arm64 repository still serves busybox 1.37.0-r32 (see security/trivy-ignore.yaml);
+# amd64 gets 1.37.0-r35 from the upgrade below. Raise this to r35 once arm64 has it.
+ARG BUSYBOX_MIN_VERSION=1.37.0-r32
 ARG OPENSSL_MIN_VERSION=3.5.10-r0
 # The upstream image pins these optional modules to its nginx patch version.
 # The static UI uses none of them. Keep its unprivileged nginx configuration.

@@ -36,8 +36,10 @@ describe('available languages (FR-060)', () => {
 
   it("fall back to mailcow's default language menu without the configuration (FR-003)", async () => {
     const { DEFAULT_LANGUAGES } = await import('@/i18n/default-languages')
-    expect(DEFAULT_LANGUAGES).toHaveLength(31)
-    expect(DEFAULT_LANGUAGES[0]).toEqual({ code: 'bg-bg', name: 'Български (Bulgarian)' })
+    // `$AVAILABLE_LANGUAGES` of mailcow 2026-12, which put Arabic first.
+    expect(DEFAULT_LANGUAGES).toHaveLength(32)
+    expect(DEFAULT_LANGUAGES[0]).toEqual({ code: 'ar-sa', name: 'العربية (Arabic)' })
+    expect(DEFAULT_LANGUAGES[1]).toEqual({ code: 'bg-bg', name: 'Български (Bulgarian)' })
     expect(DEFAULT_LANGUAGES).toContainEqual({ code: 'cs-cz', name: 'Čeština (Czech)' })
     expect(DEFAULT_LANGUAGES).toContainEqual({ code: 'en-gb', name: 'English' })
     expect(DEFAULT_LANGUAGES.map((l) => l.code)).not.toContain('az-az')

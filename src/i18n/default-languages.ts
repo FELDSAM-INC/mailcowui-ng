@@ -1,10 +1,12 @@
 // mailcow's default language menu, `$AVAILABLE_LANGUAGES` of `data/web/inc/vars.inc.php` at the
-// upstream baseline 2026-09a, with the menu's own labels (FR-003, research R15). The app offers
-// these only when the public configuration, which carries the installation's menu, cannot be
-// loaded. It is a lazy chunk: the start sequence imports it only then.
+// upstream tag 2026-12a (which added Arabic, as its first entry), with the menu's own labels
+// (FR-003, research R15). The app offers these only when the public configuration, which carries
+// the installation's menu, cannot be loaded. It is a lazy chunk: the start sequence imports it
+// only then.
 import type { Language } from '@/api'
 
 export const DEFAULT_LANGUAGES: readonly Language[] = [
+  { code: 'ar-sa', name: 'العربية (Arabic)' },
   { code: 'bg-bg', name: 'Български (Bulgarian)' },
   { code: 'cs-cz', name: 'Čeština (Czech)' },
   { code: 'da-dk', name: 'Dansk (Danish)' },

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { formatDateTime, formatNumber } from '@/i18n/format'
+import { formatEditableNumber, parseLocaleDecimal, parseLocaleInteger } from '@/i18n/parse'
 import {
   APP_LOCALES,
   DEFAULT_LOCALE,
@@ -13,8 +14,9 @@ import {
 } from '@/i18n/locales'
 
 describe('APP_LOCALES', () => {
-  it("are mailcow's 33 language codes", () => {
+  it("are mailcow's 34 language codes", () => {
     expect(APP_LOCALES).toEqual([
+      'ar-sa',
       'az-az',
       'bg-bg',
       'ca-es',
@@ -51,6 +53,7 @@ describe('APP_LOCALES', () => {
     ])
     expect(DEFAULT_LOCALE).toBe('en-gb')
     expect(isAppLocale('ja-jp')).toBe(true)
+    expect(isAppLocale('ar-sa')).toBe(true)
     expect(isAppLocale('en-us')).toBe(false)
   })
 
@@ -77,6 +80,31 @@ describe('toBcp47', () => {
       new Intl.DateTimeFormat('el-GR', { dateStyle: 'medium' }).format(date),
     )
     expect(formatNumber(1234.5, 'si-si')).toBe(new Intl.NumberFormat('sl-SI').format(1234.5))
+  })
+})
+
+describe('Arabic (ar-sa, mailcow 2026-12)', () => {
+  it('asks Intl for the digits the classic interface and the number fields use', () => {
+    expect(toBcp47('ar-sa')).toBe('ar-SA-u-nu-latn')
+    expect(formatNumber(1234.5, 'ar-sa')).toMatch(/^[0-9.,]+$/)
+    expect(formatDateTime(new Date(Date.UTC(2026, 11, 18, 12)), 'ar-sa', 'date')).toMatch(/2026/)
+  })
+
+  it('writes a number for editing so that the field reads it back', () => {
+    const shown = formatEditableNumber(6.5, 'ar-sa')
+    expect(shown).toBe('6.5')
+    expect(parseLocaleDecimal(shown, 'ar-sa')).toMatchObject({ ok: true, tenths: 65 })
+    expect(parseLocaleInteger(formatEditableNumber(1024, 'ar-sa', 0))).toMatchObject({
+      ok: true,
+      value: 1024,
+    })
+  })
+
+  it("is found for the browser's Arabic, whatever its region", () => {
+    const offered = ['en-gb', 'ar-sa'] as const
+    expect(matchBrowserLanguage('ar-SA', offered)).toBe('ar-sa')
+    expect(matchBrowserLanguage('ar', offered)).toBe('ar-sa')
+    expect(matchBrowserLanguage('ar-EG', offered)).toBe('ar-sa')
   })
 })
 

@@ -67,14 +67,18 @@ the key checks). Features only use legacy keys and add the few new strings they 
 
 ### Languages
 
-- The app supports every language mailcow ships, the 33 `data/web/lang/lang.<code>.json` files:
-  az-az, bg-bg, ca-es, cs-cz, da-dk, de-de, en-gb, es-es, fi-fi, fr-fr, gr-gr, hu-hu, it-it,
-  ja-jp, ko-kr, lt-lt, lv-lv, nb-no, nl-nl, pl-pl, pt-br, pt-pt, ro-ro, ru-ru, si-si, sk-sk,
-  sv-se, tr-tr, uk-ua, uz-uz, vi-vn, zh-cn, zh-tw.
+- The app supports every language mailcow ships, the 34 `data/web/lang/lang.<code>.json` files:
+  ar-sa, az-az, bg-bg, ca-es, cs-cz, da-dk, de-de, en-gb, es-es, fi-fi, fr-fr, gr-gr, hu-hu,
+  it-it, ja-jp, ko-kr, lt-lt, lv-lv, nb-no, nl-nl, pl-pl, pt-br, pt-pt, ro-ro, ru-ru, si-si,
+  sk-sk, sv-se, tr-tr, uk-ua, uz-uz, vi-vn, zh-cn, zh-tw.
 - Locale identifiers are mailcow's codes. They are converted to BCP 47 only for `Intl` and
   `<html lang>`.
 - The languages offered are the server's `languages` (from `GET /public-config`) intersected with
-  these 33.
+  these 34.
+- Arabic (`ar-sa`) came with mailcow 2026-12. mailcow added no right-to-left layout for it, and
+  the app adds none either: the page stays left to right, as in the classic interface. Numbers
+  keep the digits 0 to 9, which the classic interface shows in every language and the number
+  fields read (`toBcp47` asks `Intl` for them, `ar-SA-u-nu-latn`).
 
 ### Where legacy text comes from
 

@@ -142,7 +142,8 @@ describe('API not ready', () => {
     expect(queryClient.getQueryData(queryKeys.publicConfig())).toBeUndefined()
     // mailcow's default language menu, with its own labels.
     const languages = usePreferencesStore().availableLanguages
-    expect(languages).toHaveLength(31)
+    expect(languages).toHaveLength(32)
     expect(languages).toContainEqual({ code: 'cs-cz', name: 'Čeština (Czech)' })
+    expect(languages).toContainEqual({ code: 'ar-sa', name: 'العربية (Arabic)' })
   })
 })

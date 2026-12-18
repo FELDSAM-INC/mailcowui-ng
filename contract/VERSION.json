@@ -1,9 +1,9 @@
 {
   "repository": "FELDSAM-INC/mailcow-rest-v2",
-  "ref": "abe92a7e123be17a3e50b8d0517b43d83df68982",
-  "commit": "abe92a7e123be17a3e50b8d0517b43d83df68982",
+  "ref": "e0af1ba5104bf28d3000abe9a37661c70da142a8",
+  "commit": "e0af1ba5104bf28d3000abe9a37661c70da142a8",
   "contractVersion": "0.1.0",
-  "sha256": "7e4fd081609c6923d4045d3969fc5d2214689c185491251a520957d151f4b1a0",
+  "sha256": "8fc522b8e7e8af2c3246dc4c3b006f537f4172933828cb0af238649f7c6f3d6f",
   "bundler": "@redocly/cli@2.90.0",
-  "pinnedAt": "2026-12-18T18:46:16.450Z"
+  "pinnedAt": "2026-12-18T19:46:48.004Z"
 }

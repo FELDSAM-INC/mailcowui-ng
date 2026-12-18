@@ -41,6 +41,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/acme-certificate-authorities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the certificate authorities of the ACME page
+         * @description Lists the certificate authorities mailcow ships for the ACME service, one per file of its
+         *     `AcmeProviders` directory, each with its ACME directory, whether it needs external account
+         *     binding, whether it issues test certificates and its website. A file that mailcow itself would
+         *     leave out is left out. The interface turns the chosen authority into the setting
+         *     `DIRECTORY_URL`; an ACME service of one's own needs no entry. `q` searches the identifier and
+         *     the name. When mailcow's `data/web/inc` is not mounted into this API, the list holds the
+         *     authority mailcow ships (Let's Encrypt). At most 100 files of at most 16 KiB each are read;
+         *     a mounted directory without a valid file gives an empty list.
+         *
+         *     Administrators only, by session or by an administrator's key, read-only keys included. Needs
+         *     mailcow 2026-12 (`409` otherwise).
+         */
+        get: operations["listAcmeCertificateAuthorities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admins": {
         parameters: {
             query?: never;
@@ -7988,6 +8018,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the services that publish settings
+         * @description Lists the services whose containers publish the settings they take from the interface (legacy
+         *     "Services"; today only `acme`). A service is listed from what its container wrote to mailcow's
+         *     shared store at its start and every hour (Redis hash `PM_SERVICES`), so it stays listed while
+         *     its container is stopped. `q` searches the name. Administrators only, by session or by an
+         *     administrator's key, read-only keys included.
+         *
+         *     Needs mailcow 2026-12. An installation without service settings answers `409`;
+         *     `GET /capabilities/settings` reports it beforehand (`serviceSettings`).
+         */
+        get: operations["listSettingsServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/services/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Name of a service that publishes settings, for example `acme`. Its container is
+                 *     `<service>-mailcow`.
+                 */
+                service: components["parameters"]["ServiceName"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the settings of a service
+         * @description Returns every setting the service publishes, in the order it publishes them, each with its
+         *     type, its value, where the value comes from (`source`) and whether the running service uses it
+         *     (`applied`). The description of the settings comes from mailcow's shared store, the values set
+         *     through an interface from the table `service_settings`, and everything else from the service
+         *     itself, which is asked once per request through mailcow's container service, for 30 seconds
+         *     at most. When the service does not answer, the settings are still returned
+         *     (`reachable: false`): values set through an interface are known, the others are `null`.
+         *
+         *     Values of the types `secret` and `credentials` are never returned: the representation says
+         *     whether one is set, and for `credentials` which names are stored. A setting of a type this API
+         *     does not know is left out and cannot be changed here.
+         *
+         *     A service that publishes no settings answers `404`. Administrators only, by session or by an
+         *     administrator's key, read-only keys included. Needs mailcow 2026-12 (`409` otherwise).
+         */
+        get: operations["getServiceSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or reset settings of a service
+         * @description JSON Merge Patch of the values stored for the service: `values` maps setting names to their new
+         *     value, and `null` removes the stored value, so that `mailcow.conf` applies again (legacy "Reset
+         *     to mailcow.conf"). Settings that are not sent keep their stored value, also secrets. Several
+         *     settings are changed together: when one name is unknown or one value is invalid, the request is
+         *     refused with `422`, every bad entry is named and nothing is stored. Legacy stops at the first
+         *     bad entry.
+         *
+         *     Each value is checked by the type of its setting exactly as mailcow checks it, and stored in the
+         *     form `mailcow.conf` uses; `ServiceSettingsPatch` lists the rules and their codes. The names of
+         *     `credentials` are limited to the fields of the entry that the selecting setting names
+         *     (`selectedBy`): its value in this request, else its stored value, else the value the running
+         *     service reports. Sent credentials replace all stored ones.
+         *
+         *     After storing, the service is asked to read its settings again; it then runs its jobs when a
+         *     value changed. `meta.reloaded` is `false` when it did not answer within 30 seconds: the values
+         *     are stored and apply when the service starts or reloads next (legacy warns the same way). The
+         *     response is the representation read afterwards. A request that changes no stored value still
+         *     asks for the reload and writes no audit record.
+         *
+         *     The body takes the member `values` only. Another member is refused (`unknownField`); its name
+         *     is repeated in the answer only when it has the form of a member name.
+         *
+         *     `If-Match` is optional; interactive clients should send the version tag they read, because the
+         *     legacy interface edits the same values. Needs an administrator session or a read-write key
+         *     owned by an administrator. Audited with the names of the settings that changed and of those
+         *     that were reset, never with a value. A service that publishes no settings answers `404`. Needs
+         *     mailcow 2026-12 (`409` otherwise).
+         */
+        patch: operations["updateServiceSettings"];
+        trace?: never;
+    };
+    "/settings/services/{service}/job-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Name of a service that publishes settings, for example `acme`. Its container is
+                 *     `<service>-mailcow`.
+                 */
+                service: components["parameters"]["ServiceName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the jobs of a service now
+         * @description Asks the service's process manager to run all its jobs now (legacy "Check now"; for `acme`:
+         *     check and renew the certificates). A job that is waiting starts at once, and a job that is
+         *     running runs again right after it ends. The response comes once the process manager accepted
+         *     the request; the run continues in the background and shows in the status
+         *     (`GET /settings/services/{service}/status`). The request takes no body.
+         *
+         *     When the process manager does not answer, the request is refused with
+         *     `service-container-unreachable` and nothing was started. Needs an administrator session or a
+         *     read-write key owned by an administrator. Audited, also when refused; when the audit log cannot
+         *     be written before the request is sent, it is refused with `temporary-failure`. A service that
+         *     publishes no settings answers `404`. Needs mailcow 2026-12 (`409` otherwise).
+         */
+        post: operations["runServiceJobs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/services/{service}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Name of a service that publishes settings, for example `acme`. Its container is
+                 *     `<service>-mailcow`.
+                 */
+                service: components["parameters"]["ServiceName"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the status of a service and its jobs
+         * @description Returns what the service's process manager reports: when it started, whether it loaded its
+         *     settings, and each job with its state, its last run and its next run. For `acme` the status
+         *     also carries the certificates, the TLSA data, the CA certificates in use and the names of the
+         *     DNS access data (`acme`). The service is asked on every request through mailcow's container
+         *     service, for 30 seconds at most; nothing is cached. What it reports in another form than
+         *     documented is left out, and `statusError` says when its own status is missing. When it does
+         *     not answer, the status says so (`reachable: false`)
+         *     and carries no further data: the container is not running, or the installation's container
+         *     service does not offer the process manager yet.
+         *
+         *     The status holds no secret and no value of a setting. A service that publishes no settings
+         *     answers `404`. Administrators only, by session or by an administrator's key, read-only keys
+         *     included. Needs mailcow 2026-12 (`409` otherwise).
+         */
+        get: operations["getServiceStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ui-texts": {
         parameters: {
             query?: never;
@@ -8758,6 +8958,112 @@ export interface components {
          * @enum {string}
          */
         AccountSecondFactorStatus: "none" | "active" | "suspended";
+        /** @description A CA certificate the ACME service trusts for an ACME service of one's own. */
+        AcmeCaCertificate: {
+            /** @description End of its validity. */
+            notAfter: string | null;
+            /**
+             * @description `interface`: the setting `ACME_CA_CERT`. `file`: `data/conf/acme/ca.pem`.
+             * @enum {string}
+             */
+            source: "interface" | "file";
+            /**
+             * @description Distinguished name of its subject.
+             * @example O=Example, CN=Example Root CA
+             */
+            subject: string | null;
+        };
+        /** @description A certificate of a certificate folder. */
+        AcmeCertificate: {
+            /**
+             * @description Directory of the authority it was requested from, `null` when that was not recorded. When
+             *     it differs from the status's `acmeServerUrl`, the certificate comes from another authority
+             *     and is replaced at the next check.
+             */
+            acmeServerUrl: string | null;
+            /**
+             * @description Distinguished name of its issuer.
+             * @example C=US, O=Let's Encrypt, CN=E7
+             */
+            issuer: string | null;
+            /**
+             * @description Type of its key.
+             * @enum {string}
+             */
+            keyType: "rsa" | "ecdsa";
+            /** @description End of its validity. */
+            notAfter: string | null;
+            /**
+             * @description From when the service renews it: a third of its lifetime before the end, at most 30 days
+             *     before.
+             */
+            renewAt: string | null;
+        };
+        /**
+         * @description A certificate authority mailcow ships for the ACME service (one file of its `AcmeProviders`
+         *     directory). Choosing it means storing its directory as the setting `DIRECTORY_URL`, or an empty
+         *     `DIRECTORY_URL` for the default authority, and `LE_STAGING` off.
+         */
+        AcmeCertificateAuthority: {
+            /**
+             * Format: uri
+             * @description The `https` URL of its ACME directory.
+             * @example https://acme-v02.api.letsencrypt.org/directory
+             */
+            directoryUrl: string;
+            /**
+             * @description Whether the authority takes the key ID and HMAC key of external account binding
+             *     (`ACME_EAB_KID`, `ACME_EAB_HMAC_KEY`): `none` (do not ask), `optional` or `required`.
+             * @enum {string}
+             */
+            externalAccountBinding: "none" | "optional" | "required";
+            /**
+             * @description Identifier, the name of its file. Never `custom`.
+             * @example letsencrypt
+             */
+            id: string;
+            /**
+             * @description `true` for the authority the service uses while `DIRECTORY_URL` is empty (`letsencrypt`).
+             *     Offer it first.
+             */
+            isDefault: boolean;
+            /**
+             * @description Name to show. Not translated.
+             * @example Let's Encrypt
+             */
+            name: string;
+            /** @description Whether it issues test certificates that clients do not trust; warn about it. */
+            test: boolean;
+            /**
+             * @description An `https` link for the authority, for example where to get the binding keys.
+             * @example https://letsencrypt.org
+             */
+            websiteUrl: string | null;
+        };
+        /**
+         * @description One certificate folder of the ACME service: the server certificate, or with `ENABLE_SSL_SNI` the
+         *     certificate of one mail domain.
+         */
+        AcmeCertificateFolder: {
+            /** @description The certificates of the folder; today at most one. Empty when it cannot be read. */
+            certificates: components["schemas"]["AcmeCertificate"][];
+            /**
+             * @description The names the certificate was requested for.
+             * @example [
+             *       "mail.example.org",
+             *       "autodiscover.example.org",
+             *       "autoconfig.example.org"
+             *     ]
+             */
+            domains: string[];
+            /**
+             * @description Name of the folder, which is the first name of its certificate.
+             * @example mail.example.org
+             */
+            name: string;
+            /** @description Whether this is the certificate the server's services present. */
+            server: boolean;
+        };
         /** @description One entry of the certificate renewal log (Redis list `ACME_LOG`). */
         AcmeLogEntry: {
             /** @description Opaque cursor of the entry (see `before`). */
@@ -8766,6 +9072,82 @@ export interface components {
             message: string;
             /** Format: date-time */
             time: string;
+        };
+        /**
+         * @description What the ACME service reports about its certificates (its status command, read on every
+         *     request): the certificate folders, the host name, the authority in use, the key type, the TLSA
+         *     data for DANE, the CA certificates in use and the names of the DNS access data.
+         */
+        AcmeStatus: {
+            /**
+             * @description Directory of the certificate authority in use: Let's Encrypt's staging directory with
+             *     `LE_STAGING`, else `DIRECTORY_URL`, else Let's Encrypt.
+             * @example https://acme-v02.api.letsencrypt.org/directory
+             */
+            acmeServerUrl: string;
+            /**
+             * @description The CA certificates the service trusts for an ACME service of one's own: those of the
+             *     setting `ACME_CA_CERT`, else those of `data/conf/acme/ca.pem`.
+             */
+            caCertificates: components["schemas"]["AcmeCaCertificate"][];
+            /** @description One entry per certificate folder that holds a certificate, by folder name. */
+            certificates: components["schemas"]["AcmeCertificateFolder"][];
+            /**
+             * @description Names of the DNS access data the service has, never a value. Access data from the interface
+             *     wins: the file is not read while the interface holds any.
+             */
+            dnsCredentials: {
+                /** @description Names set in `data/conf/acme/dns-01.conf`. */
+                file: string[];
+                /** @description Names the running service uses from the setting `ACME_DNS_CREDENTIALS`. */
+                interface: string[];
+            };
+            /**
+             * @description The server's host name (`MAILCOW_HOSTNAME`), always the first name of the server certificate.
+             * @example mail.example.org
+             */
+            hostname: string;
+            /**
+             * @description The key type of new certificates: `ACME_KEY_TYPE` when set, else the type of the current
+             *     server certificate. Clients show it while the setting `ACME_KEY_TYPE` has no value.
+             * @enum {string}
+             */
+            keyType: "rsa" | "ecdsa";
+            /**
+             * @description `true` when `SKIP_LETS_ENCRYPT=y` is set in `mailcow.conf`: the service requests no
+             *     certificates, whatever the settings say.
+             */
+            skipLetsEncrypt: boolean;
+            tlsa: components["schemas"]["AcmeTlsaStatus"];
+        };
+        /**
+         * @description TLSA data of the server certificate, for DANE. The service keeps one key of each type, so that
+         *     the record of the other key can be published before the key type is switched. Clients warn
+         *     before a switch to a key type whose record is not among `records` while records are published:
+         *     senders that verify DANE would stop delivering.
+         */
+        AcmeTlsaStatus: {
+            /**
+             * @description The host name whose records were read (`_25._tcp.<host>`).
+             * @example mail.example.org
+             */
+            host: string;
+            /** @description The record (`3 1 1 <SHA-256 of the public key>`) of each key of the server certificate. */
+            keys: {
+                /** @description Record of the ECDSA key, `null` when there is no such key. */
+                ecdsa: string | null;
+                /** @description Record of the RSA key, `null` when there is no such key. */
+                rsa: string | null;
+            };
+            /**
+             * @description The TLSA records published now, as the service's resolver answers, each as
+             *     `<usage> <selector> <matching type> <data>` with the data in lower-case hexadecimal digits.
+             *     Empty when none is published or the lookup failed.
+             * @example [
+             *       "3 1 1 0d6fce3320315023ff499a3f3de1362d9a1f4c2d9a5a2a1d1f2cbb8d9e5b3a41"
+             *     ]
+             */
+            records: string[];
         };
         /**
          * @description The Sieve script the user manages in webmail and that the mail server runs for the mailbox, as
@@ -9775,7 +10157,7 @@ export interface components {
          * @description Audited event. Later features add values; clients must tolerate unknown ones.
          * @enum {string}
          */
-        AuditEventType: "signIn" | "signOut" | "preferencesUpdate" | "passkeyRegistration" | "passkeyRename" | "passkeyRemoval" | "apiKeyCreation" | "apiKeyRevocation" | "syncJobCreation" | "syncJobUpdate" | "syncJobReschedule" | "syncJobDeletion" | "domainCreation" | "domainUpdate" | "domainDeletion" | "domainFooterUpdate" | "domainTemplateCreation" | "domainTemplateUpdate" | "domainTemplateDeletion" | "dkimKeyGeneration" | "dkimKeyImport" | "dkimKeyCopy" | "dkimKeyDeletion" | "dkimPrivateKeyExport" | "dkimDnsPublication" | "mtaStsPolicyCreation" | "mtaStsPolicyUpdate" | "mailboxCreation" | "mailboxUpdate" | "mailboxDeletion" | "mailboxRename" | "mailboxTemplateCreation" | "mailboxTemplateUpdate" | "mailboxTemplateDeletion" | "identityProviderCreation" | "identityProviderUpdate" | "identityProviderDeletion" | "identityProviderConnectionTest" | "identitySyncSettingsUpdate" | "identitySyncRequested" | "identityLinkDeletion" | "identityProviderSessionEnd" | "oauth2ClientCreation" | "oauth2ClientUpdate" | "oauth2ClientSecretRegeneration" | "oauth2ClientTokenRevocation" | "oauth2ClientDeletion" | "adminCreation" | "adminUpdate" | "adminDeletion" | "adminSecondFactorSuspension" | "domainAdminCreation" | "domainAdminUpdate" | "domainAdminDeletion" | "domainAdminSecondFactorSuspension" | "ssoTokenIssue" | "impersonationStart" | "impersonationEnd" | "webmailSignInOnBehalf" | "relayhostCreation" | "relayhostUpdate" | "relayhostDeletion" | "relayhostTest" | "relayhostAssignmentUpdate" | "transportCreation" | "transportUpdate" | "transportDeletion" | "transportTest" | "bccMapCreation" | "bccMapUpdate" | "bccMapDeletion" | "recipientMapCreation" | "recipientMapUpdate" | "recipientMapDeletion" | "tlsPolicyMapCreation" | "tlsPolicyMapUpdate" | "tlsPolicyMapDeletion" | "forwardingHostCreation" | "forwardingHostUpdate" | "forwardingHostDeletion" | "containerStart" | "containerStop" | "containerRestart" | "mailQueueDelivery" | "mailQueueHold" | "mailQueueRelease" | "mailQueueDeletion" | "mailQueueFlush" | "mailQueuePurge" | "mailQueueMessageView" | "fail2banSettingsUpdate" | "fail2banRulesReplacement" | "fail2banRulesReset" | "fail2banBanLift" | "fail2banAllBansLift" | "fail2banBanAllowlisting" | "fail2banBanDenylisting" | "fail2banBanListIdRotation" | "quarantineItemRelease" | "quarantineItemSpamLearning" | "quarantineItemDeletion" | "quarantineSettingsUpdate" | "quarantineNotificationSettingsUpdate" | "spamScoreUpdate" | "spamScoreReset" | "spamPolicyEntryCreation" | "spamPolicyEntryRemoval" | "rateLimitUpdate" | "rateLimitRemoval" | "rateLimitBucketReset" | "logoReplacement" | "logoDeletion" | "uiTextsUpdate" | "loginPageUpdate" | "appLinksUpdate" | "brandColorsUpdate" | "ipCheckUpdate" | "passwordPolicyUpdate" | "passwordResetNotificationUpdate" | "quotaNotificationUpdate" | "quotaNotificationRecipientsUpdate" | "rspamdSettingsRuleCreation" | "rspamdSettingsRuleUpdate" | "rspamdSettingsRuleDeletion" | "rspamdRegexMapReplacement" | "globalSieveFilterReplacement" | "rspamdUiPasswordChange" | "legacyApiCorsUpdate" | "massMailJobCreation" | "massMailJobCompletion" | "massMailJobCancellation" | "licenseVerification" | "aliasCreation" | "aliasUpdate" | "aliasDeletion" | "aliasDomainCreation" | "aliasDomainUpdate" | "aliasDomainDeletion" | "resourceCreation" | "resourceUpdate" | "resourceDeletion" | "mailboxSenderSettingsUpdate" | "ownPasswordChange" | "ownSecondFactorEnrolment" | "ownSecondFactorRemoval" | "ownRecoveryEmailChange" | "passwordResetRequest" | "passwordResetCompletion" | "appPasswordCreation" | "appPasswordUpdate" | "appPasswordDeletion" | "temporaryAliasCreation" | "temporaryAliasUpdate" | "temporaryAliasDeletion" | "sieveFilterCreation" | "sieveFilterUpdate" | "sieveFilterDeletion" | "pushNotificationSettingsUpdate" | "pushNotificationSettingsDeletion" | "pushNotificationVerification" | "mailSettingsUpdate" | "recentLoginsClear" | "activeSyncCacheReset" | "groupwareProfileReset" | "webmailHandOff" | "mailboxGroupCreation" | "mailboxGroupUpdate" | "mailboxGroupDeletion" | "syncSourceCreation" | "syncSourceUpdate" | "syncSourceDeletion" | "syncSourceConnection" | "syncQueueSettingsUpdate" | "legacyApiKeyCreation" | "legacyApiKeyUpdate" | "legacyApiKeyDeletion" | "legacyApiKeyRegeneration";
+        AuditEventType: "signIn" | "signOut" | "preferencesUpdate" | "passkeyRegistration" | "passkeyRename" | "passkeyRemoval" | "apiKeyCreation" | "apiKeyRevocation" | "syncJobCreation" | "syncJobUpdate" | "syncJobReschedule" | "syncJobDeletion" | "domainCreation" | "domainUpdate" | "domainDeletion" | "domainFooterUpdate" | "domainTemplateCreation" | "domainTemplateUpdate" | "domainTemplateDeletion" | "dkimKeyGeneration" | "dkimKeyImport" | "dkimKeyCopy" | "dkimKeyDeletion" | "dkimPrivateKeyExport" | "dkimDnsPublication" | "mtaStsPolicyCreation" | "mtaStsPolicyUpdate" | "mailboxCreation" | "mailboxUpdate" | "mailboxDeletion" | "mailboxRename" | "mailboxTemplateCreation" | "mailboxTemplateUpdate" | "mailboxTemplateDeletion" | "identityProviderCreation" | "identityProviderUpdate" | "identityProviderDeletion" | "identityProviderConnectionTest" | "identitySyncSettingsUpdate" | "identitySyncRequested" | "identityLinkDeletion" | "identityProviderSessionEnd" | "oauth2ClientCreation" | "oauth2ClientUpdate" | "oauth2ClientSecretRegeneration" | "oauth2ClientTokenRevocation" | "oauth2ClientDeletion" | "adminCreation" | "adminUpdate" | "adminDeletion" | "adminSecondFactorSuspension" | "domainAdminCreation" | "domainAdminUpdate" | "domainAdminDeletion" | "domainAdminSecondFactorSuspension" | "ssoTokenIssue" | "impersonationStart" | "impersonationEnd" | "webmailSignInOnBehalf" | "relayhostCreation" | "relayhostUpdate" | "relayhostDeletion" | "relayhostTest" | "relayhostAssignmentUpdate" | "transportCreation" | "transportUpdate" | "transportDeletion" | "transportTest" | "bccMapCreation" | "bccMapUpdate" | "bccMapDeletion" | "recipientMapCreation" | "recipientMapUpdate" | "recipientMapDeletion" | "tlsPolicyMapCreation" | "tlsPolicyMapUpdate" | "tlsPolicyMapDeletion" | "forwardingHostCreation" | "forwardingHostUpdate" | "forwardingHostDeletion" | "containerStart" | "containerStop" | "containerRestart" | "mailQueueDelivery" | "mailQueueHold" | "mailQueueRelease" | "mailQueueDeletion" | "mailQueueFlush" | "mailQueuePurge" | "mailQueueMessageView" | "fail2banSettingsUpdate" | "fail2banRulesReplacement" | "fail2banRulesReset" | "fail2banBanLift" | "fail2banAllBansLift" | "fail2banBanAllowlisting" | "fail2banBanDenylisting" | "fail2banBanListIdRotation" | "quarantineItemRelease" | "quarantineItemSpamLearning" | "quarantineItemDeletion" | "quarantineSettingsUpdate" | "quarantineNotificationSettingsUpdate" | "spamScoreUpdate" | "spamScoreReset" | "spamPolicyEntryCreation" | "spamPolicyEntryRemoval" | "rateLimitUpdate" | "rateLimitRemoval" | "rateLimitBucketReset" | "logoReplacement" | "logoDeletion" | "uiTextsUpdate" | "loginPageUpdate" | "appLinksUpdate" | "brandColorsUpdate" | "ipCheckUpdate" | "passwordPolicyUpdate" | "passwordResetNotificationUpdate" | "quotaNotificationUpdate" | "quotaNotificationRecipientsUpdate" | "rspamdSettingsRuleCreation" | "rspamdSettingsRuleUpdate" | "rspamdSettingsRuleDeletion" | "rspamdRegexMapReplacement" | "globalSieveFilterReplacement" | "rspamdUiPasswordChange" | "legacyApiCorsUpdate" | "massMailJobCreation" | "massMailJobCompletion" | "massMailJobCancellation" | "licenseVerification" | "aliasCreation" | "aliasUpdate" | "aliasDeletion" | "aliasDomainCreation" | "aliasDomainUpdate" | "aliasDomainDeletion" | "resourceCreation" | "resourceUpdate" | "resourceDeletion" | "mailboxSenderSettingsUpdate" | "ownPasswordChange" | "ownSecondFactorEnrolment" | "ownSecondFactorRemoval" | "ownRecoveryEmailChange" | "passwordResetRequest" | "passwordResetCompletion" | "appPasswordCreation" | "appPasswordUpdate" | "appPasswordDeletion" | "temporaryAliasCreation" | "temporaryAliasUpdate" | "temporaryAliasDeletion" | "sieveFilterCreation" | "sieveFilterUpdate" | "sieveFilterDeletion" | "pushNotificationSettingsUpdate" | "pushNotificationSettingsDeletion" | "pushNotificationVerification" | "mailSettingsUpdate" | "recentLoginsClear" | "activeSyncCacheReset" | "groupwareProfileReset" | "webmailHandOff" | "mailboxGroupCreation" | "mailboxGroupUpdate" | "mailboxGroupDeletion" | "syncSourceCreation" | "syncSourceUpdate" | "syncSourceDeletion" | "syncSourceConnection" | "syncQueueSettingsUpdate" | "legacyApiKeyCreation" | "legacyApiKeyUpdate" | "legacyApiKeyDeletion" | "legacyApiKeyRegeneration" | "serviceSettingsUpdate" | "serviceJobRun";
         /**
          * @description Why an audited operation failed. Later features add values.
          *
@@ -9853,7 +10235,7 @@ export interface components {
              * @description Extensible audit target code; clients must display unknown codes generically.
              * @enum {string}
              */
-            type: "apiKey" | "passkey" | "preferences" | "session" | "syncJob" | "domain" | "domainTemplate" | "domainFooter" | "dkimKey" | "mtaStsPolicy" | "identityProvider" | "oauth2Client" | "mailbox" | "mailboxTemplate" | "admin" | "domainAdmin" | "ssoToken" | "impersonation" | "relayhost" | "domainRelayhostAssignment" | "mailboxRelayhostAssignment" | "transport" | "bccMap" | "recipientMap" | "tlsPolicyMap" | "forwardingHost" | "container" | "mailQueue" | "mailQueueMessage" | "fail2banSettings" | "fail2banRules" | "fail2banActiveBan" | "fail2banBanListId" | "quarantineItem" | "quarantineSettings" | "quarantineNotificationSettings" | "spamScore" | "spamPolicyEntry" | "rateLimit" | "rateLimitBucket" | "logo" | "uiTexts" | "loginPage" | "appLinks" | "brandColors" | "ipCheck" | "passwordPolicy" | "passwordResetNotification" | "quotaNotification" | "quotaNotificationRecipients" | "rspamdSettingsRule" | "rspamdRegexMap" | "globalSieveFilter" | "rspamdUiPassword" | "legacyApiCors" | "massMailJob" | "license" | "alias" | "aliasDomain" | "resource" | "mailboxSenderSettings" | "accountPassword" | "secondFactor" | "recoveryEmail" | "passwordReset" | "appPassword" | "temporaryAlias" | "sieveFilter" | "pushNotificationSettings" | "mailSettings" | "recentLogins" | "groupwareData" | "webmailHandOff" | "mailboxGroup" | "syncSource" | "syncQueue" | "legacyApiKey";
+            type: "apiKey" | "passkey" | "preferences" | "session" | "syncJob" | "domain" | "domainTemplate" | "domainFooter" | "dkimKey" | "mtaStsPolicy" | "identityProvider" | "oauth2Client" | "mailbox" | "mailboxTemplate" | "admin" | "domainAdmin" | "ssoToken" | "impersonation" | "relayhost" | "domainRelayhostAssignment" | "mailboxRelayhostAssignment" | "transport" | "bccMap" | "recipientMap" | "tlsPolicyMap" | "forwardingHost" | "container" | "mailQueue" | "mailQueueMessage" | "fail2banSettings" | "fail2banRules" | "fail2banActiveBan" | "fail2banBanListId" | "quarantineItem" | "quarantineSettings" | "quarantineNotificationSettings" | "spamScore" | "spamPolicyEntry" | "rateLimit" | "rateLimitBucket" | "logo" | "uiTexts" | "loginPage" | "appLinks" | "brandColors" | "ipCheck" | "passwordPolicy" | "passwordResetNotification" | "quotaNotification" | "quotaNotificationRecipients" | "rspamdSettingsRule" | "rspamdRegexMap" | "globalSieveFilter" | "rspamdUiPassword" | "legacyApiCors" | "massMailJob" | "license" | "alias" | "aliasDomain" | "resource" | "mailboxSenderSettings" | "accountPassword" | "secondFactor" | "recoveryEmail" | "passwordReset" | "appPassword" | "temporaryAlias" | "sieveFilter" | "pushNotificationSettings" | "mailSettings" | "recentLogins" | "groupwareData" | "webmailHandOff" | "mailboxGroup" | "syncSource" | "syncQueue" | "legacyApiKey" | "service";
         };
         /**
          * @description How the caller authenticated: `password` (no second factor active), `passwordAndSecondFactor`,
@@ -10629,16 +11011,17 @@ export interface components {
              *     TLSA record the host publishes.
              */
             found: string[];
-            group?: components["schemas"]["DnsCheckGroup"];
+            group: components["schemas"]["DnsCheckGroup"];
             /** @description What to publish, for checks without an exact expected value. */
             guidance: components["schemas"]["DnsCheckMessage"][];
             /**
              * @description Stable check identifier, unique within a result. Server-wide checks: `a`, `ptr:ipv4`, `aaaa`,
              *     `ptr:ipv6`, `tlsa:25` (the TLSA record of the key the server presents) and
              *     `tlsa-standby:25-<key type>` (the TLSA record of another key of mailcow's ACME client, for
-             *     example `tlsa-standby:25-rsa`). Checks of the name: `mx`, `autodiscover`, `srv:autodiscover`,
-             *     `autoconfig`, `mta-sts`, `mta-sts-record`, `tls-rpt`, `spf`, `dmarc`, `dkim:<selector>`,
-             *     `srv:pop3`, `srv:pop3s`, `srv:imap`, `srv:imaps`, `srv:submission`, `srv:smtps`, `srv:sieve`.
+             *     example `tlsa-standby:25-rsa`; several come sorted by key type). Checks of the name: `mx`,
+             *     `autodiscover`, `srv:autodiscover`, `autoconfig`, `mta-sts`, `mta-sts-record`, `tls-rpt`,
+             *     `spf`, `dmarc`, `dkim:<selector>`, `srv:pop3`, `srv:pop3s`, `srv:imap`, `srv:imaps`,
+             *     `srv:submission`, `srv:smtps`, `srv:sieve`.
              *     When the stored DKIM key cannot be read, its check has the identifier `dkim` and the status
              *     `expectedUnknown`. Later releases may add identifiers.
              * @example mx
@@ -10650,9 +11033,10 @@ export interface components {
             id: string;
             notes: components["schemas"]["DnsCheckMessage"][];
             /**
-             * @description `true` when the record need not be published: records whose content is up to the operator
-             *     (SPF, DMARC, TLS reporting), a standby TLSA record, and the active TLSA record as long as the
-             *     host publishes no TLSA record at all (DANE is not in use).
+             * @description `true` when the record need not be published: SPF and DMARC, whose content is up to the
+             *     operator, a standby TLSA record, and the active TLSA record as long as the host publishes no
+             *     TLSA record at all (DANE is not in use). TLS reporting is not optional: mailcow counts a
+             *     missing record there as missing.
              */
             optional: boolean;
             /** @description Why the check has its status, where a reason applies; otherwise `null`. */
@@ -10669,10 +11053,10 @@ export interface components {
              * @enum {string}
              */
             scope: "server" | "domain";
-            state?: components["schemas"]["DnsCheckState"];
+            state: components["schemas"]["DnsCheckState"];
             status: components["schemas"]["DnsCheckStatus"];
             /** @description For a TLSA check, the key its record belongs to; `null` for every other check. */
-            tlsa?: components["schemas"]["DnsCheckTlsa"] | null;
+            tlsa: components["schemas"]["DnsCheckTlsa"] | null;
         };
         /**
          * @description Group of a DNS record check, as mailcow's DNS check groups its records since 2026-12.
@@ -10849,7 +11233,7 @@ export interface components {
              * @description Number of checks per state, as the count summary of mailcow's DNS check shows them since
              *     2026-12. The counts add up to the number of checks.
              */
-            stateSummary?: {
+            stateSummary: {
                 different: number;
                 missing: number;
                 notVerified: number;
@@ -10874,10 +11258,13 @@ export interface components {
             targetDomain: string | null;
             /**
              * @description A zone-file rendering for the name, for import at a DNS provider: an `$ORIGIN` line and one
-             *     line per checked record inside the name, with absolute names, MX preference 10, SRV priority 0
-             *     and weight 1, and TXT values quoted and split into strings of at most 255 characters. Checks
-             *     with an exact expected value contribute that value; SPF, DMARC and TLS reporting contribute
-             *     the values found, or a commented placeholder when none was found.
+             *     line per checked record inside the name, in the order of the checks, with absolute names, MX
+             *     preference 10, SRV priority 0 and weight 1, and TXT values quoted and split into strings of at
+             *     most 255 characters. Checks with an exact expected value contribute that value; SPF, DMARC and
+             *     TLS reporting contribute the values found, or a commented placeholder when none was found.
+             *     As in mailcow's own zone file, an administrator's run also contributes the server-wide
+             *     records that lie inside the name: the host name's addresses and its TLSA records, the active
+             *     and the standby one. A check whose expected value is unknown contributes nothing.
              */
             zoneFile: string;
         };
@@ -13085,7 +13472,7 @@ export interface components {
          *     constants. Later features add values.
          * @enum {string}
          */
-        KnownProblemType: "/api/v2/problems/validation-failed" | "/api/v2/problems/unauthenticated" | "/api/v2/problems/forbidden" | "/api/v2/problems/csrf-token-mismatch" | "/api/v2/problems/session-required" | "/api/v2/problems/pending-action-required" | "/api/v2/problems/too-many-requests" | "/api/v2/problems/sign-in-failed" | "/api/v2/problems/sign-in-expired" | "/api/v2/problems/second-factor-required" | "/api/v2/problems/second-factor-failed" | "/api/v2/problems/second-factor-unavailable" | "/api/v2/problems/temporary-verification-failure" | "/api/v2/problems/passkey-registration-failed" | "/api/v2/problems/api-key-invalid" | "/api/v2/problems/api-key-expired" | "/api/v2/problems/api-key-revoked" | "/api/v2/problems/api-key-source-not-allowed" | "/api/v2/problems/insufficient-key-scope" | "/api/v2/problems/service-unavailable" | "/api/v2/problems/sync-job-exists" | "/api/v2/problems/domain-exists" | "/api/v2/problems/domain-not-empty" | "/api/v2/problems/domain-template-name-exists" | "/api/v2/problems/domain-template-protected" | "/api/v2/problems/attribute-not-permitted" | "/api/v2/problems/temporary-failure" | "/api/v2/problems/dkim-key-exists" | "/api/v2/problems/dkim-private-key-export-disabled" | "/api/v2/problems/dkim-dns-publication-disabled" | "/api/v2/problems/mta-sts-policy-exists" | "/api/v2/problems/address-in-use" | "/api/v2/problems/mailbox-limit-reached" | "/api/v2/problems/mailbox-not-renamable" | "/api/v2/problems/mailbox-rename-incomplete" | "/api/v2/problems/outcome-unknown" | "/api/v2/problems/mailbox-template-name-exists" | "/api/v2/problems/mailbox-template-protected" | "/api/v2/problems/identity-provider-not-configured" | "/api/v2/problems/identity-provider-in-use" | "/api/v2/problems/single-sign-on-not-available" | "/api/v2/problems/sign-in-state-invalid" | "/api/v2/problems/identity-provider-unavailable" | "/api/v2/problems/identity-provider-session-ended" | "/api/v2/problems/account-exists" | "/api/v2/problems/last-active-admin" | "/api/v2/problems/cannot-delete-own-account" | "/api/v2/problems/already-impersonating" | "/api/v2/problems/impersonation-ended" | "/api/v2/problems/not-allowed-while-impersonating" | "/api/v2/problems/webmail-on-behalf-disabled" | "/api/v2/problems/account-inactive" | "/api/v2/problems/routing-entry-exists" | "/api/v2/problems/next-hop-credentials-differ" | "/api/v2/problems/next-hop-interferes" | "/api/v2/problems/permission-flag-required" | "/api/v2/problems/container-protected" | "/api/v2/problems/container-not-running" | "/api/v2/problems/container-action-failed" | "/api/v2/problems/mail-service-not-running" | "/api/v2/problems/queue-action-failed" | "/api/v2/problems/ban-rules-not-restored" | "/api/v2/problems/ip-check-disabled" | "/api/v2/problems/spam-policy-entry-exists" | "/api/v2/problems/quarantine-message-too-large" | "/api/v2/problems/quarantine-message-too-complex" | "/api/v2/problems/quarantine-item-busy" | "/api/v2/problems/quarantine-delivery-refused" | "/api/v2/problems/demo-mode" | "/api/v2/problems/feature-disabled" | "/api/v2/problems/regex-map-unavailable" | "/api/v2/problems/global-sieve-filter-unavailable" | "/api/v2/problems/mass-mail-already-running" | "/api/v2/problems/mass-mail-recipient-count-changed" | "/api/v2/problems/domain-alias-limit-reached" | "/api/v2/problems/alias-domain-already-exists" | "/api/v2/problems/not-primary-domain-alias" | "/api/v2/problems/current-password-incorrect" | "/api/v2/problems/password-managed-externally" | "/api/v2/problems/password-reset-unavailable" | "/api/v2/problems/invalid-reset-token" | "/api/v2/problems/second-factor-enrolment-expired" | "/api/v2/problems/second-factor-enrolment-failed" | "/api/v2/problems/last-second-factor" | "/api/v2/problems/second-factor-required-by-policy" | "/api/v2/problems/push-notifications-not-configured" | "/api/v2/problems/groupware-disabled";
+        KnownProblemType: "/api/v2/problems/validation-failed" | "/api/v2/problems/unauthenticated" | "/api/v2/problems/forbidden" | "/api/v2/problems/csrf-token-mismatch" | "/api/v2/problems/session-required" | "/api/v2/problems/pending-action-required" | "/api/v2/problems/too-many-requests" | "/api/v2/problems/sign-in-failed" | "/api/v2/problems/sign-in-expired" | "/api/v2/problems/second-factor-required" | "/api/v2/problems/second-factor-failed" | "/api/v2/problems/second-factor-unavailable" | "/api/v2/problems/temporary-verification-failure" | "/api/v2/problems/passkey-registration-failed" | "/api/v2/problems/api-key-invalid" | "/api/v2/problems/api-key-expired" | "/api/v2/problems/api-key-revoked" | "/api/v2/problems/api-key-source-not-allowed" | "/api/v2/problems/insufficient-key-scope" | "/api/v2/problems/service-unavailable" | "/api/v2/problems/sync-job-exists" | "/api/v2/problems/domain-exists" | "/api/v2/problems/domain-not-empty" | "/api/v2/problems/domain-template-name-exists" | "/api/v2/problems/domain-template-protected" | "/api/v2/problems/attribute-not-permitted" | "/api/v2/problems/temporary-failure" | "/api/v2/problems/dkim-key-exists" | "/api/v2/problems/dkim-private-key-export-disabled" | "/api/v2/problems/dkim-dns-publication-disabled" | "/api/v2/problems/mta-sts-policy-exists" | "/api/v2/problems/address-in-use" | "/api/v2/problems/mailbox-limit-reached" | "/api/v2/problems/mailbox-not-renamable" | "/api/v2/problems/mailbox-rename-incomplete" | "/api/v2/problems/outcome-unknown" | "/api/v2/problems/mailbox-template-name-exists" | "/api/v2/problems/mailbox-template-protected" | "/api/v2/problems/identity-provider-not-configured" | "/api/v2/problems/identity-provider-in-use" | "/api/v2/problems/single-sign-on-not-available" | "/api/v2/problems/sign-in-state-invalid" | "/api/v2/problems/identity-provider-unavailable" | "/api/v2/problems/identity-provider-session-ended" | "/api/v2/problems/account-exists" | "/api/v2/problems/last-active-admin" | "/api/v2/problems/cannot-delete-own-account" | "/api/v2/problems/already-impersonating" | "/api/v2/problems/impersonation-ended" | "/api/v2/problems/not-allowed-while-impersonating" | "/api/v2/problems/webmail-on-behalf-disabled" | "/api/v2/problems/account-inactive" | "/api/v2/problems/routing-entry-exists" | "/api/v2/problems/next-hop-credentials-differ" | "/api/v2/problems/next-hop-interferes" | "/api/v2/problems/permission-flag-required" | "/api/v2/problems/container-protected" | "/api/v2/problems/container-not-running" | "/api/v2/problems/container-action-failed" | "/api/v2/problems/mail-service-not-running" | "/api/v2/problems/queue-action-failed" | "/api/v2/problems/ban-rules-not-restored" | "/api/v2/problems/ip-check-disabled" | "/api/v2/problems/spam-policy-entry-exists" | "/api/v2/problems/quarantine-message-too-large" | "/api/v2/problems/quarantine-message-too-complex" | "/api/v2/problems/quarantine-item-busy" | "/api/v2/problems/quarantine-delivery-refused" | "/api/v2/problems/demo-mode" | "/api/v2/problems/feature-disabled" | "/api/v2/problems/regex-map-unavailable" | "/api/v2/problems/global-sieve-filter-unavailable" | "/api/v2/problems/mass-mail-already-running" | "/api/v2/problems/mass-mail-recipient-count-changed" | "/api/v2/problems/domain-alias-limit-reached" | "/api/v2/problems/alias-domain-already-exists" | "/api/v2/problems/not-primary-domain-alias" | "/api/v2/problems/current-password-incorrect" | "/api/v2/problems/password-managed-externally" | "/api/v2/problems/password-reset-unavailable" | "/api/v2/problems/invalid-reset-token" | "/api/v2/problems/second-factor-enrolment-expired" | "/api/v2/problems/second-factor-enrolment-failed" | "/api/v2/problems/last-second-factor" | "/api/v2/problems/second-factor-required-by-policy" | "/api/v2/problems/push-notifications-not-configured" | "/api/v2/problems/groupware-disabled" | "/api/v2/problems/service-container-unreachable";
         Language: {
             /** @example cs-cz */
             code: string;
@@ -18061,6 +18448,512 @@ export interface components {
             dependency?: string;
         };
         /**
+         * @description Problem of type `/api/v2/problems/service-container-unreachable` (status `409`): the process
+         *     manager of a service did not answer. `service` names the service and `container` its container.
+         */
+        ServiceContainerProblem: components["schemas"]["Problem"] & {
+            /**
+             * @description Compose service name of its container.
+             * @example acme-mailcow
+             */
+            container: string;
+            /**
+             * @description Name of the service.
+             * @example acme
+             */
+            service: string;
+        };
+        /** @description One field of access data. */
+        ServiceCredentialField: {
+            /**
+             * @description Name of the field, sent as the `name` of a credential.
+             * @example CF_Token
+             */
+            name: string;
+            /**
+             * @description What the field takes, and how to show its input. Stored values are never shown, whatever
+             *     the type.
+             *     - `text`: names, IDs, hosts and regions: letters, digits and `. _ ~ : + = @ , -`, not
+             *       starting with a punctuation mark other than `_`.
+             *     - `secret`: any value a credential may have; hide the input.
+             *     - `url`: an absolute `https` URL.
+             *     A field of a type this API does not know is listed as `secret`.
+             * @enum {string}
+             */
+            type: "text" | "secret" | "url";
+        };
+        /** @description The fields of the access data for one value of the selecting setting. */
+        ServiceCredentialFieldSet: {
+            /** @description The fields, in the order the service publishes them. */
+            fields: components["schemas"]["ServiceCredentialField"][];
+            /**
+             * @description The value of the selecting setting.
+             * @example dns_cf
+             */
+            selection: string;
+        };
+        /** @description One named value of access data in a change. */
+        ServiceCredentialInput: {
+            /**
+             * @description Name of the field (`[A-Za-z_][A-Za-z0-9_]{0,63}`).
+             * @example CF_Token
+             */
+            name: string;
+            /**
+             * @description The value, without whitespace, control characters, single quotes and backslashes. Never
+             *     returned and never logged.
+             */
+            value: string;
+        };
+        /**
+         * @description One job of a service, run by its process manager: at start, after a change of the settings, when
+         *     asked to run now, and again after a delay that depends on how the last run ended.
+         */
+        ServiceJob: {
+            /** @description When the last finished run ended, `null` before the first run ended. */
+            lastEndedAt: string | null;
+            /**
+             * @description Exit code of the last finished run, `null` before the first run ended. For the job `acme`:
+             *     `0` the certificates were checked and are in place, `3` no name points to this server,
+             *     `4` nothing to do (certificates are skipped), every other code a failure that the ACME log
+             *     explains (`GET /logs/acme`).
+             */
+            lastExitCode: number | null;
+            /** @description When the last run started, `null` before the first run. */
+            lastStartedAt: string | null;
+            /**
+             * @description Name of the job.
+             * @example acme
+             */
+            name: string;
+            /** @description When the next run is due, `null` while running and when no run is scheduled. */
+            nextRunAt: string | null;
+            /** @description Number of runs since the process manager started. */
+            runs: number;
+            /**
+             * @description `running`: it runs now. `waiting`: its next run is scheduled (`nextRunAt`). `idle`: no run is
+             *     scheduled; it runs when asked or when the settings change.
+             * @enum {string}
+             */
+            state: "running" | "waiting" | "idle";
+        };
+        /** @description An accepted request to run the jobs of a service now. */
+        ServiceJobRun: {
+            /**
+             * Format: date-time
+             * @description When the service's process manager accepted the request.
+             */
+            acceptedAt: string;
+            /**
+             * @description Name of the service.
+             * @example acme
+             */
+            service: string;
+        };
+        /**
+         * @description Problem of type `/api/v2/problems/outcome-unknown` (status `504`) of feature 015: mailcow's
+         *     container service did not answer within its timeout (`DOCKER_TIMEOUT`, 60 seconds), so the jobs
+         *     of the service may or may not have been started. Read the status of the service. Extends the
+         *     shared `OutcomeUnknownProblem` with the step name.
+         */
+        ServiceOutcomeUnknownProblem: components["schemas"]["OutcomeUnknownProblem"] & {
+            /**
+             * @description The action whose outcome is unknown.
+             * @enum {string}
+             */
+            step: "jobRun";
+        };
+        /**
+         * @description One setting of a service. `type` is one of mailcow's nine setting types and decides the form of
+         *     `value`, the members that describe the input, and the rules of a change (`ServiceSettingsPatch`).
+         *     A client can build its form from this description alone: a switch for `bool`, a list of names
+         *     for `hosts`, single-line inputs for `url`, `email` and `text`, a selection from `choices` for
+         *     `choice`, a write-only input for `secret`, a multi-line input for `pem`, and for `credentials`
+         *     one write-only input per field of the entry that the selecting setting names (`fieldSets`).
+         */
+        ServiceSetting: components["schemas"]["ServiceSettingBool"] | components["schemas"]["ServiceSettingHosts"] | components["schemas"]["ServiceSettingUrl"] | components["schemas"]["ServiceSettingEmail"] | components["schemas"]["ServiceSettingText"] | components["schemas"]["ServiceSettingChoice"] | components["schemas"]["ServiceSettingSecret"] | components["schemas"]["ServiceSettingPem"] | components["schemas"]["ServiceSettingCredentials"];
+        /** @description A setting of the type `bool`, stored as `y` or `n`. */
+        ServiceSettingBool: components["schemas"]["ServiceSettingCommon"] & {
+            /** @constant */
+            type: "bool";
+            /**
+             * @description `true` for `y` or `yes` in any letter case, `false` for every other value, `null` when no
+             *     value is known.
+             */
+            value: boolean | null;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "bool";
+        };
+        /**
+         * @description A setting of the type `choice`: one of the listed values. The service lists them itself or
+         *     publishes the list they come from (for `acme`, the DNS APIs of acme.sh).
+         */
+        ServiceSettingChoice: components["schemas"]["ServiceSettingCommon"] & {
+            /**
+             * @description The values a change may set, in the order to offer them. The order is meaningful and
+             *     is the one of the classic page: as the service lists them, or, for values that come from
+             *     a published list with names (for `acme`, the DNS APIs), by name with the entry the
+             *     classic page puts first on top. Clients keep the order and need to know no value by
+             *     name. Empty when nothing lists the values; the setting can then only be reset.
+             */
+            choices: components["schemas"]["ServiceSettingChoiceOption"][];
+            /** @constant */
+            type: "choice";
+            /**
+             * @description The chosen value, `null` when no value is known. A value from `mailcow.conf` need not be
+             *     among `choices`.
+             */
+            value: string | null;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "choice";
+        };
+        /** @description One value of a `choice` setting. */
+        ServiceSettingChoiceOption: {
+            /**
+             * @description The name the service publishes for the value, on one line and at most 64 characters, `null`
+             *     when it publishes none. Not translated.
+             * @example CloudFlare
+             */
+            label: string | null;
+            /**
+             * @description The value to send and store.
+             * @example dns_cf
+             */
+            value: string;
+        };
+        /** @description What every setting of a service carries, whatever its type. */
+        ServiceSettingCommon: {
+            /**
+             * @description Whether the running service uses what is stored. `true` when it uses the stored value, or
+             *     when nothing is stored and it uses no stored value. `false` when a stored value was not taken
+             *     over yet, when the service ignores it because it has another form than the type allows, or
+             *     when a value was reset and the service still uses it. `null` when the service cannot be
+             *     reached.
+             */
+            applied: boolean | null;
+            /**
+             * @description Name of the setting, which is the variable of `mailcow.conf` it overrides.
+             * @example ADDITIONAL_SAN
+             */
+            name: string;
+            /**
+             * @description Where the value comes from. `null` when no value is known: nothing is stored, and the
+             *     service reports none or cannot be reached.
+             */
+            source: components["schemas"]["ServiceSettingSource"] | null;
+        };
+        /**
+         * @description A setting of the type `credentials`: access data as named values (stored as `KEY=value` lines).
+         *     All values are write-only: none is ever returned, only the names of those stored through an
+         *     interface.
+         */
+        ServiceSettingCredentials: components["schemas"]["ServiceSettingCommon"] & {
+            /**
+             * @description The fields per value of the selecting setting, as the service publishes them. A change
+             *     may only send names of the set that the selecting setting names. `null` when nothing
+             *     limits the names. A value of the selecting setting without a set takes no access data
+             *     here.
+             */
+            fieldSets: components["schemas"]["ServiceCredentialFieldSet"][] | null;
+            /**
+             * @description Whether access data is set: the stored one when one is stored, else what the running
+             *     service reports. `false` when neither is known.
+             */
+            isSet: boolean;
+            /**
+             * @description The names stored through an interface, in stored order. Empty when nothing is stored.
+             * @example [
+             *       "CF_Token",
+             *       "CF_Zone_ID"
+             *     ]
+             */
+            names: string[];
+            /**
+             * @description Name of the setting of this service whose value selects which fields the access data
+             *     takes (for `acme`: `ACME_DNS_PROVIDER`), `null` when nothing selects them.
+             * @example ACME_DNS_PROVIDER
+             */
+            selectedBy: string | null;
+            /** @constant */
+            type: "credentials";
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "credentials";
+        };
+        /** @description A setting of the type `email`: one e-mail address. */
+        ServiceSettingEmail: components["schemas"]["ServiceSettingCommon"] & {
+            /** @constant */
+            type: "email";
+            /** @description The address, `null` when no value is known. */
+            value: string | null;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "email";
+        };
+        /**
+         * @description A setting of the type `hosts`: host names, stored joined with commas. A name is a host name, a
+         *     wildcard name (`*.example.org`) or `name.*`, which stands for the name in every mail domain.
+         */
+        ServiceSettingHosts: components["schemas"]["ServiceSettingCommon"] & {
+            /** @constant */
+            type: "hosts";
+            /**
+             * @description The names, `null` when no value is known.
+             * @example [
+             *       "smtp.example.org",
+             *       "imap.*"
+             *     ]
+             */
+            value: string[] | null;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "hosts";
+        };
+        /** @description A setting of the type `pem`: one to ten certificates in PEM form and nothing else, never a key. */
+        ServiceSettingPem: components["schemas"]["ServiceSettingCommon"] & {
+            /** @constant */
+            type: "pem";
+            /** @description The certificates, separated by line feeds, an empty string when it is set to nothing, `null` when no value is known. */
+            value: string | null;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pem";
+        };
+        /**
+         * @description The settings of one service. `mailcow.conf` is the base: a value stored through an interface
+         *     (table `service_settings`) overrides it until it is reset. The version tag covers the stored
+         *     values only, never what the service reports. The legacy interface and `/api/v1` edit the same
+         *     values.
+         */
+        ServiceSettings: {
+            /**
+             * @description Compose service name of its container.
+             * @example acme-mailcow
+             */
+            containerName: string;
+            /** @description Version tag of the stored values, equal to the `ETag` header. */
+            etag: string;
+            /**
+             * @description Whether the service's process manager answered. `false` when its container is not running
+             *     or the installation's container service does not offer the process manager yet. Values can
+             *     be stored all the same; they apply when the service starts or reloads next. While `false`,
+             *     `applied` is `null` for every setting, and a setting without a stored value has neither a
+             *     value nor a source.
+             */
+            reachable: boolean;
+            /**
+             * @description Name of the service.
+             * @example acme
+             */
+            service: string;
+            /** @description Every setting of a known type, in the order the service publishes them. */
+            settings: components["schemas"]["ServiceSetting"][];
+        };
+        /**
+         * @description A setting of the type `secret`. The value is write-only: it is never returned, whatever its
+         *     source.
+         */
+        ServiceSettingSecret: components["schemas"]["ServiceSettingCommon"] & {
+            /**
+             * @description Whether a non-empty value is set: the stored one when one is stored, else the one the
+             *     running service reports. `false` when neither is known.
+             */
+            isSet: boolean;
+            /** @constant */
+            type: "secret";
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "secret";
+        };
+        /**
+         * @description Where the value of a setting comes from.
+         *     - `interface`: stored for this service through an interface (table `service_settings`): this
+         *       API, the legacy interface or `/api/v1`. It overrides `mailcow.conf` until it is reset.
+         *     - `mailcowConf`: the environment of the container, which is `mailcow.conf`.
+         *     - `global`: stored for all services (scope `global` of `service_settings`). No interface sets it;
+         *       it overrides `mailcow.conf` and is overridden by `interface`.
+         * @enum {string}
+         */
+        ServiceSettingSource: "interface" | "mailcowConf" | "global";
+        /**
+         * @description JSON Merge Patch of the values stored for a service. `values` maps the name of a setting to its
+         *     new value, in the JSON form of the setting's type, or to `null`, which removes the stored value
+         *     so that `mailcow.conf` applies again. Lists replace the stored list. All entries are stored
+         *     together or not at all; every bad entry is named in `errors` under `values.<NAME>`.
+         *
+         *     A name the service does not publish, or whose type this API does not know, is refused
+         *     (`unknownField`). Names of another form than a setting's (upper-case letters, digits and `_`,
+         *     at most 64 characters) are refused together on `values` (`invalidFormat`,
+         *     `format: settingName`) and are not repeated in the answer. A value of the wrong JSON type is
+         *     refused (`invalidType`, `expected`). The rules per type are mailcow's own (`Types.php`);
+         *     surrounding whitespace of a string is ignored:
+         *
+         *     - `bool`: a boolean. Stored as `y` or `n`.
+         *     - `hosts`: a list of names, one name per entry, each a host name, a wildcard name
+         *       (`*.example.org`) or `name.*`, at most 253 characters (`invalidFormat`,
+         *       `format: serviceHostName`, on the entry; an entry that is not a string is `invalidType`). Names are
+         *       stored in lower case, joined with commas, together at most 2,048 characters (`tooLong`). An
+         *       empty list stores an empty value.
+         *     - `url`: an absolute `https` URL without whitespace, quotes, backslashes, `.` and `..` path
+         *       segments and `%2e`, at most 2,048 characters, or an empty string (`invalidFormat`,
+         *       `format: httpsUrl`).
+         *     - `email`: an address of letters, digits and `. _ % + -` before the `@` and letters, digits,
+         *       `.` and `-` after it (`invalidFormat`, `format: email`). It cannot be emptied, only reset.
+         *     - `text`: up to 256 letters, digits and `. _ ~ : + / = -`, or an empty string (`invalidFormat`,
+         *       `format: serviceText`).
+         *     - `choice`: one of the setting's `choices`, compared without regard to letter case and stored
+         *       as listed (`notInList`, `allowed`).
+         *     - `secret`: 8 to 512 letters, digits and `_ + / = -`, or an empty string, which stores "not set"
+         *       (`invalidFormat`, `format: serviceSecret`).
+         *     - `pem`: one to ten certificates in PEM form that parse as X.509 certificates, and nothing
+         *       else, at most 65,535 characters, or an empty string (`invalidFormat`,
+         *       `format: pemCertificates`).
+         *     - `credentials`: a list of at most 50 named values (`tooMany`), which replaces every stored
+         *       name; an empty list stores "not set". Each entry is an object with `name` and `value`
+         *       (`invalidType` on an entry of another kind, `required` on a missing member, `unknownField` on
+         *       an entry with another member, which is not named). Every entry is checked on its own, so a
+         *       value never starts a second name. A name is `[A-Za-z_][A-Za-z0-9_]{0,63}` (`invalidFormat`,
+         *       `format: credentialName`) and appears once (`duplicate`). A value has at most 1,024 characters
+         *       and no whitespace, control character, single quote or backslash (`invalidFormat`,
+         *       `format: credentialValue`). When the setting has `fieldSets`, a name must be a field of the
+         *       set that the selecting setting names (`notInList`, `allowed`: the field names), a `url` field
+         *       takes an empty value or an `https` URL (`invalidFormat`, `format: httpsUrl`) and a `text`
+         *       field letters, digits and `. _ ~ : + = @ , -` (`invalidFormat`, `format: credentialText`).
+         *       The selecting value is the one in this request, else the stored one, else the one the running
+         *       service reports; while none is known the names are not limited, as in legacy. A selecting
+         *       value whose entry lists no fields takes no access data (`notInList` with an empty `allowed`).
+         *       Access data cannot be sent in a request that resets the selecting setting (`conflictsWith`,
+         *       `field`).
+         *
+         *     Other strings longer than 2,048 characters are refused with `tooLong`, and control characters
+         *     with `invalidFormat` (`format: singleLine`). No violation ever carries a sent value.
+         */
+        ServiceSettingsPatch: {
+            /**
+             * @description Name of a setting → its new value, or `null` to return it to `mailcow.conf`.
+             * @example {
+             *       "ADDITIONAL_SAN": [
+             *         "smtp.example.org",
+             *         "imap.*"
+             *       ],
+             *       "ACME_KEY_TYPE": "ecdsa",
+             *       "ACME_DNS_CHALLENGE": true,
+             *       "ACME_DNS_PROVIDER": "dns_cf",
+             *       "ACME_DNS_CREDENTIALS": [
+             *         {
+             *           "name": "CF_Token",
+             *           "value": "example-token-value"
+             *         }
+             *       ],
+             *       "DIRECTORY_URL": null
+             *     }
+             */
+            values: {
+                [key: string]: boolean | string | string[] | components["schemas"]["ServiceCredentialInput"][] | null;
+            };
+        };
+        /** @description A setting of the type `text`: up to 256 letters, digits and `. _ ~ : + / = -`, without spaces. */
+        ServiceSettingText: components["schemas"]["ServiceSettingCommon"] & {
+            /** @constant */
+            type: "text";
+            /** @description The text, `null` when no value is known. */
+            value: string | null;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+        };
+        /** @description A setting of the type `url`: an absolute `https` URL, or an empty string. */
+        ServiceSettingUrl: components["schemas"]["ServiceSettingCommon"] & {
+            /** @constant */
+            type: "url";
+            /** @description The URL, an empty string when it is set to nothing, `null` when no value is known. */
+            value: string | null;
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "url";
+        };
+        /**
+         * @description What the process manager of a service (`mailcow-pm`, the first process of its container) reports
+         *     when asked, with the service's own status. It carries no version tag, no secret and no value of
+         *     a setting. Asked on every request; nothing is cached.
+         */
+        ServiceStatus: {
+            /**
+             * @description The status of the ACME service. Present for the service `acme` when it reported one, `null`
+             *     for every other service and whenever the status is missing.
+             */
+            acme: components["schemas"]["AcmeStatus"] | null;
+            /**
+             * Format: date-time
+             * @description When this API asked the service, in UTC.
+             */
+            collectedAt: string;
+            /**
+             * @description Compose service name of its container.
+             * @example acme-mailcow
+             */
+            containerName: string;
+            /** @description The jobs of the service, by name. */
+            jobs: components["schemas"]["ServiceJob"][];
+            /**
+             * @description Whether the process manager answered. While `false`, every member below is `null` and
+             *     `jobs` is empty.
+             */
+            reachable: boolean;
+            /** @description Whether the service loaded its settings at least once; its jobs run only then. */
+            ready: boolean | null;
+            /**
+             * @description Name of the service.
+             * @example acme
+             */
+            service: string;
+            /**
+             * @description Why the service could not read its settings, or which stored values it ignores because they
+             *     have another form than their type allows (it names the settings, never a value). `null`
+             *     when there is nothing to report. English, from the service.
+             */
+            settingsError: string | null;
+            /** @description When the service last read its settings, `null` when it never did. */
+            settingsLoadedAt: string | null;
+            /** @description When the process manager started, which is when the container started. */
+            startedAt: string | null;
+            /**
+             * @description Why the service's own status is missing although the process manager answered: the
+             *     service's message, for example `timeout` when its status command took too long, or this
+             *     API's remark that the status has a form it does not know. `null` otherwise. English.
+             */
+            statusError: string | null;
+        };
+        /**
          * @description The browser session of the caller. `username` and `role` are present in every state except
          *     `anonymous`. `authMethod` and `signedInAt` are present in `restricted` and `active`.
          *     `pendingSignIn` is present only in `pendingSecondFactor`.
@@ -18204,6 +19097,13 @@ export interface components {
              * @example /rspamd/
              */
             rspamdWebInterfaceUrl: string;
+            /**
+             * @description Whether this installation offers service settings (feature 015): `true` on mailcow 2026-12
+             *     and newer, which has the table `service_settings`. While `false`, the operations under
+             *     `/settings/services` and `GET /acme-certificate-authorities` answer `409`; clients hide the
+             *     function. Which services publish settings says `GET /settings/services`.
+             */
+            serviceSettings?: boolean;
         };
         /** @description Field limits of the system settings. Sizes are bytes of UTF-8, lengths are characters. */
         SettingsLimits: {
@@ -18252,6 +19152,30 @@ export interface components {
              * @example 1048576
              */
             templateMaxBytes: number;
+        };
+        /**
+         * @description A service whose container publishes the settings it takes from the interface (Redis hash
+         *     `PM_SERVICES`, written by mailcow's process manager `mailcow-pm` in the container). Today only
+         *     `acme` publishes settings.
+         */
+        SettingsService: {
+            /**
+             * @description Compose service name of its container, as the container operations use it.
+             * @example acme-mailcow
+             */
+            containerName: string;
+            /**
+             * @description Name of the service. Identifies it in every operation.
+             * @example acme
+             */
+            name: string;
+            /** @description When the container last published its settings, `null` when it did not say. */
+            publishedAt: string | null;
+            /**
+             * @description Number of settings the service publishes that this API can show and change.
+             * @example 16
+             */
+            settingCount: number;
         };
         /**
          * @description Result of a request sent with `validateOnly=true` that passed every validation rule. Nothing was
@@ -19399,7 +20323,7 @@ export interface components {
          * @description Extensible audit target code; clients must display unknown codes generically.
          * @enum {string}
          */
-        type: "apiKey" | "passkey" | "preferences" | "session" | "syncJob" | "domain" | "domainTemplate" | "domainFooter" | "dkimKey" | "mtaStsPolicy" | "identityProvider" | "oauth2Client" | "mailbox" | "mailboxTemplate" | "admin" | "domainAdmin" | "ssoToken" | "impersonation" | "relayhost" | "domainRelayhostAssignment" | "mailboxRelayhostAssignment" | "transport" | "bccMap" | "recipientMap" | "tlsPolicyMap" | "forwardingHost" | "container" | "mailQueue" | "mailQueueMessage" | "fail2banSettings" | "fail2banRules" | "fail2banActiveBan" | "fail2banBanListId" | "quarantineItem" | "quarantineSettings" | "quarantineNotificationSettings" | "spamScore" | "spamPolicyEntry" | "rateLimit" | "rateLimitBucket" | "logo" | "uiTexts" | "loginPage" | "appLinks" | "brandColors" | "ipCheck" | "passwordPolicy" | "passwordResetNotification" | "quotaNotification" | "quotaNotificationRecipients" | "rspamdSettingsRule" | "rspamdRegexMap" | "globalSieveFilter" | "rspamdUiPassword" | "legacyApiCors" | "massMailJob" | "license" | "alias" | "aliasDomain" | "resource" | "mailboxSenderSettings" | "accountPassword" | "secondFactor" | "recoveryEmail" | "passwordReset" | "appPassword" | "temporaryAlias" | "sieveFilter" | "pushNotificationSettings" | "mailSettings" | "recentLogins" | "groupwareData" | "webmailHandOff" | "mailboxGroup" | "syncSource" | "syncQueue" | "legacyApiKey";
+        type: "apiKey" | "passkey" | "preferences" | "session" | "syncJob" | "domain" | "domainTemplate" | "domainFooter" | "dkimKey" | "mtaStsPolicy" | "identityProvider" | "oauth2Client" | "mailbox" | "mailboxTemplate" | "admin" | "domainAdmin" | "ssoToken" | "impersonation" | "relayhost" | "domainRelayhostAssignment" | "mailboxRelayhostAssignment" | "transport" | "bccMap" | "recipientMap" | "tlsPolicyMap" | "forwardingHost" | "container" | "mailQueue" | "mailQueueMessage" | "fail2banSettings" | "fail2banRules" | "fail2banActiveBan" | "fail2banBanListId" | "quarantineItem" | "quarantineSettings" | "quarantineNotificationSettings" | "spamScore" | "spamPolicyEntry" | "rateLimit" | "rateLimitBucket" | "logo" | "uiTexts" | "loginPage" | "appLinks" | "brandColors" | "ipCheck" | "passwordPolicy" | "passwordResetNotification" | "quotaNotification" | "quotaNotificationRecipients" | "rspamdSettingsRule" | "rspamdRegexMap" | "globalSieveFilter" | "rspamdUiPassword" | "legacyApiCors" | "massMailJob" | "license" | "alias" | "aliasDomain" | "resource" | "mailboxSenderSettings" | "accountPassword" | "secondFactor" | "recoveryEmail" | "passwordReset" | "appPassword" | "temporaryAlias" | "sieveFilter" | "pushNotificationSettings" | "mailSettings" | "recentLogins" | "groupwareData" | "webmailHandOff" | "mailboxGroup" | "syncSource" | "syncQueue" | "legacyApiKey" | "service";
         /**
          * @description The UI texts of the legacy customisation. `pageTitle`, `productName`, `appsHeading` and
          *     `announcement.text` are plain text. `loginHelpHtml` and `footerHtml` are operator-authored HTML,
@@ -19630,6 +20554,18 @@ export interface components {
          *       bytes` for scripts and with `stored: true` for names whose HTML-encoded form exceeds 255;
          *       `mutuallyExclusive` (param `with`) for `password` with `generatePassword`; `tooMany` (param `max`,
          *       the bulk limit) for bulk targets.
+         *     - Service settings (feature 015): `unknownField` for a setting the service does not publish and
+         *       for a credential with another member than `name` and `value` (reported on the entry);
+         *       `invalidType` (param `expected`) for a value whose JSON type does not fit the setting's type;
+         *       `invalidFormat` also uses `format: settingName` (names of another form than a setting's,
+         *       reported once on `values`), `serviceHostName` (a host name, `*.name` or `name.*`),
+         *       `httpsUrl` (an absolute `https` URL), `email`, `serviceText`, `serviceSecret`,
+         *       `pemCertificates`, `credentialName`, `credentialValue`, `credentialText` and `singleLine`;
+         *       `notInList` (param `allowed`) for a `choice` value and for a credential name that is not a
+         *       field of the selected entry; `tooLong` (param `max`) and `tooMany` (param `max: 50`);
+         *       `duplicate` (param `duplicateOf`) for a credential name sent twice; `conflictsWith` (param
+         *       `field`) for access data sent while its selecting setting is reset; `required` on `values`
+         *       when it is missing or empty. None of them echoes a sent value.
          * @enum {string}
          */
         ValidationRuleCode: "required" | "invalidType" | "tooShort" | "tooLong" | "tooMany" | "outOfRange" | "notInList" | "invalidFormat" | "mustBeInFuture" | "notFound" | "notEligible" | "optionNotAllowed" | "optionContainsSpace" | "customParamsNotPermitted" | "invalidRegex" | "immutable" | "notMultipleOf" | "mustNotExceed" | "belowInUse" | "reserved" | "invalidPrivateKey" | "encryptedPrivateKey" | "unsupportedKeyType" | "keyLengthOutOfRange" | "sameAsSource" | "missingCharacterClass" | "conflictsWith" | "unchanged" | "secretRequired" | "duplicate" | "unknownField" | "notResolvable" | "invalidCharacter" | "missingCaptureGroup" | "invalidTemplate" | "unsupportedImageType" | "invalidImage" | "imageDimensionsExceeded" | "unsafeSvgContent" | "insufficientContrast" | "invalidRegexLine" | "unbalancedStructure" | "mutuallyExclusive" | "tooFew" | "preHashedPassword" | "sieveSyntax";
@@ -19839,6 +20775,18 @@ export interface components {
             content: {
                 "application/json": {
                     data: components["schemas"]["AccountCapabilities"];
+                };
+            };
+        };
+        /** @description The certificate authorities of the ACME page. */
+        AcmeCertificateAuthorityListResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["AcmeCertificateAuthority"][];
+                    meta: components["schemas"]["ListMeta"];
                 };
             };
         };
@@ -23450,6 +24398,119 @@ export interface components {
                 "application/problem+json": components["schemas"]["SelfServiceTemporaryFailureProblem"] | components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description The jobs were not started. Possible types:
+         *     - `/api/v2/problems/service-container-unreachable`: the service's process manager did not answer
+         *       (extensions `service` and `container`). Its container is not running, or the installation's
+         *       container service does not offer the process manager yet.
+         *     - `about:blank`: this installation does not offer service settings; they need mailcow 2026-12
+         *       (see `detail`).
+         */
+        ServiceJobRunConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ServiceContainerProblem"] | components["schemas"]["Problem"];
+            };
+        };
+        /** @description The service's process manager accepted the request to run its jobs now. */
+        ServiceJobRunResponse: {
+            headers: {
+                /**
+                 * @description Sent with the value `false` only when the request was carried out but its audit record could
+                 *     not be written (the failure is in the service log). Absent otherwise.
+                 */
+                "Audit-Recorded"?: "false";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["ServiceJobRun"];
+                };
+            };
+        };
+        /**
+         * @description mailcow's container service did not answer within its timeout (60 seconds by default,
+         *     `DOCKER_TIMEOUT`) (type `/api/v2/problems/outcome-unknown`, extension `step: jobRun`). The jobs
+         *     may or may not have been started: read the status of the service. The audit record says the
+         *     same.
+         */
+        ServiceOutcomeUnknown: {
+            headers: {
+                /** @description Sent with the value `false` only when the audit record could not be written. */
+                "Audit-Recorded"?: "false";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ServiceOutcomeUnknownProblem"];
+            };
+        };
+        /**
+         * @description This installation does not offer service settings (type `about:blank`, see `detail`): they need
+         *     mailcow 2026-12, which brings the table `service_settings`. Nothing was read or changed.
+         *     `GET /capabilities/settings` reports it beforehand (`serviceSettings: false`); clients hide the
+         *     function then.
+         */
+        ServiceSettingsNotSupported: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The settings of the service. */
+        ServiceSettingsResponse: {
+            headers: {
+                /**
+                 * @description Version tag (strong ETag) of the values stored for the service, equal to `data.etag`. It does
+                 *     not change with what the service reports. Send it in `If-Match` when changing the settings.
+                 */
+                ETag: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["ServiceSettings"];
+                };
+            };
+        };
+        /**
+         * @description The values were stored. `data` is the representation read afterwards; `meta.reloaded` says
+         *     whether the service took the change over.
+         */
+        ServiceSettingsUpdatedResponse: {
+            headers: {
+                /** @description Version tag (strong ETag) of the values stored for the service, equal to `data.etag`. */
+                ETag: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["ServiceSettings"];
+                    meta: {
+                        /**
+                         * @description `true` when the service's process manager confirmed that it read its settings
+                         *     again. `false` when it did not answer: the values are stored and apply when the
+                         *     service starts or reloads next.
+                         */
+                        reloaded: boolean;
+                    };
+                };
+            };
+        };
+        /** @description The status of the service and its jobs. */
+        ServiceStatusResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["ServiceStatus"];
+                };
+            };
+        };
         /** @description Not ready (type `/api/v2/problems/service-unavailable`), with the failed checks. */
         ServiceUnavailable: {
             headers: {
@@ -23491,6 +24552,18 @@ export interface components {
             content: {
                 "application/json": {
                     data: components["schemas"]["SettingsCapabilities"];
+                };
+            };
+        };
+        /** @description The services that publish settings. */
+        SettingsServiceListResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["SettingsService"][];
+                    meta: components["schemas"]["ListMeta"];
                 };
             };
         };
@@ -24192,6 +25265,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Sort field. Default `name` with `order=asc`, compared without regard to letter case. */
+        AcmeCertificateAuthoritySort: "name" | "id";
         /**
          * @description Sort field. Default `username` with `order=asc`. Ties are broken by username, ascending.
          *     Accounts that were never modified sort first for `modifiedAt` ascending.
@@ -24529,6 +25604,13 @@ export interface components {
          */
         SenderSettingsMailbox: string;
         /**
+         * @description Name of a service that publishes settings, for example `acme`. Its container is
+         *     `<service>-mailcow`.
+         */
+        ServiceName: string;
+        /** @description Sort field. Default `name` with `order=asc`. */
+        SettingsServiceSort: "name";
+        /**
          * @description `true` checks the request by every validation rule of the operation without storing, restarting
          *     or auditing anything. A valid request then answers `200` with `{"data": {"valid": true}}`; an
          *     invalid one answers `422` exactly as a real request would. Version tags (`If-Match`) are checked
@@ -24585,7 +25667,13 @@ export type AccountBulkActionRequest = components['schemas']['AccountBulkActionR
 export type AccountCapabilities = components['schemas']['AccountCapabilities'];
 export type AccountRef = components['schemas']['AccountRef'];
 export type AccountSecondFactorStatus = components['schemas']['AccountSecondFactorStatus'];
+export type AcmeCaCertificate = components['schemas']['AcmeCaCertificate'];
+export type AcmeCertificate = components['schemas']['AcmeCertificate'];
+export type AcmeCertificateAuthority = components['schemas']['AcmeCertificateAuthority'];
+export type AcmeCertificateFolder = components['schemas']['AcmeCertificateFolder'];
 export type AcmeLogEntry = components['schemas']['AcmeLogEntry'];
+export type AcmeStatus = components['schemas']['AcmeStatus'];
+export type AcmeTlsaStatus = components['schemas']['AcmeTlsaStatus'];
 export type ActiveSieveScript = components['schemas']['ActiveSieveScript'];
 export type Admin = components['schemas']['Admin'];
 export type AdminCreateRequest = components['schemas']['AdminCreateRequest'];
@@ -25033,10 +26121,34 @@ export type SecondFactorVerification = components['schemas']['SecondFactorVerifi
 export type SelfServiceCapabilities = components['schemas']['SelfServiceCapabilities'];
 export type SelfServicePermissionFlagProblem = components['schemas']['SelfServicePermissionFlagProblem'];
 export type SelfServiceTemporaryFailureProblem = components['schemas']['SelfServiceTemporaryFailureProblem'];
+export type ServiceContainerProblem = components['schemas']['ServiceContainerProblem'];
+export type ServiceCredentialField = components['schemas']['ServiceCredentialField'];
+export type ServiceCredentialFieldSet = components['schemas']['ServiceCredentialFieldSet'];
+export type ServiceCredentialInput = components['schemas']['ServiceCredentialInput'];
+export type ServiceJob = components['schemas']['ServiceJob'];
+export type ServiceJobRun = components['schemas']['ServiceJobRun'];
+export type ServiceOutcomeUnknownProblem = components['schemas']['ServiceOutcomeUnknownProblem'];
+export type ServiceSetting = components['schemas']['ServiceSetting'];
+export type ServiceSettingBool = components['schemas']['ServiceSettingBool'];
+export type ServiceSettingChoice = components['schemas']['ServiceSettingChoice'];
+export type ServiceSettingChoiceOption = components['schemas']['ServiceSettingChoiceOption'];
+export type ServiceSettingCommon = components['schemas']['ServiceSettingCommon'];
+export type ServiceSettingCredentials = components['schemas']['ServiceSettingCredentials'];
+export type ServiceSettingEmail = components['schemas']['ServiceSettingEmail'];
+export type ServiceSettingHosts = components['schemas']['ServiceSettingHosts'];
+export type ServiceSettingPem = components['schemas']['ServiceSettingPem'];
+export type ServiceSettings = components['schemas']['ServiceSettings'];
+export type ServiceSettingSecret = components['schemas']['ServiceSettingSecret'];
+export type ServiceSettingSource = components['schemas']['ServiceSettingSource'];
+export type ServiceSettingsPatch = components['schemas']['ServiceSettingsPatch'];
+export type ServiceSettingText = components['schemas']['ServiceSettingText'];
+export type ServiceSettingUrl = components['schemas']['ServiceSettingUrl'];
+export type ServiceStatus = components['schemas']['ServiceStatus'];
 export type Session = components['schemas']['Session'];
 export type SessionState = components['schemas']['SessionState'];
 export type SettingsCapabilities = components['schemas']['SettingsCapabilities'];
 export type SettingsLimits = components['schemas']['SettingsLimits'];
+export type SettingsService = components['schemas']['SettingsService'];
 export type SettingsValidationResult = components['schemas']['SettingsValidationResult'];
 export type SieveFilter = components['schemas']['SieveFilter'];
 export type SieveFilterCreateRequest = components['schemas']['SieveFilterCreateRequest'];
@@ -25113,6 +26225,7 @@ export type WebAuthnSecondFactor = components['schemas']['WebAuthnSecondFactor']
 export type WebmailHandOff = components['schemas']['WebmailHandOff'];
 export type YubiOtpSecondFactor = components['schemas']['YubiOtpSecondFactor'];
 export type ResponseAccountCapabilitiesResponse = components['responses']['AccountCapabilitiesResponse'];
+export type ResponseAcmeCertificateAuthorityListResponse = components['responses']['AcmeCertificateAuthorityListResponse'];
 export type ResponseAcmeLogEntryListResponse = components['responses']['AcmeLogEntryListResponse'];
 export type ResponseActiveSieveScriptResponse = components['responses']['ActiveSieveScriptResponse'];
 export type ResponseAdminConflict = components['responses']['AdminConflict'];
@@ -25374,10 +26487,18 @@ export type ResponseSelfServiceCapabilitiesResponse = components['responses']['S
 export type ResponseSelfServiceConflict = components['responses']['SelfServiceConflict'];
 export type ResponseSelfServiceForbidden = components['responses']['SelfServiceForbidden'];
 export type ResponseSelfServiceTemporaryFailure = components['responses']['SelfServiceTemporaryFailure'];
+export type ResponseServiceJobRunConflict = components['responses']['ServiceJobRunConflict'];
+export type ResponseServiceJobRunResponse = components['responses']['ServiceJobRunResponse'];
+export type ResponseServiceOutcomeUnknown = components['responses']['ServiceOutcomeUnknown'];
+export type ResponseServiceSettingsNotSupported = components['responses']['ServiceSettingsNotSupported'];
+export type ResponseServiceSettingsResponse = components['responses']['ServiceSettingsResponse'];
+export type ResponseServiceSettingsUpdatedResponse = components['responses']['ServiceSettingsUpdatedResponse'];
+export type ResponseServiceStatusResponse = components['responses']['ServiceStatusResponse'];
 export type ResponseServiceUnavailable = components['responses']['ServiceUnavailable'];
 export type ResponseSessionCreated = components['responses']['SessionCreated'];
 export type ResponseSessionResponse = components['responses']['SessionResponse'];
 export type ResponseSettingsCapabilitiesResponse = components['responses']['SettingsCapabilitiesResponse'];
+export type ResponseSettingsServiceListResponse = components['responses']['SettingsServiceListResponse'];
 export type ResponseSettingsTemporaryFailure = components['responses']['SettingsTemporaryFailure'];
 export type ResponseSettingsValidationResultResponse = components['responses']['SettingsValidationResultResponse'];
 export type ResponseSieveFilterCreated = components['responses']['SieveFilterCreated'];
@@ -25426,6 +26547,7 @@ export type ResponseValidationFailed = components['responses']['ValidationFailed
 export type ResponseWatchdogLogEntryListResponse = components['responses']['WatchdogLogEntryListResponse'];
 export type ResponseWebAuthnChallengeResponse = components['responses']['WebAuthnChallengeResponse'];
 export type ResponseWebmailHandOffResponse = components['responses']['WebmailHandOffResponse'];
+export type ParameterAcmeCertificateAuthoritySort = components['parameters']['AcmeCertificateAuthoritySort'];
 export type ParameterAdminSort = components['parameters']['AdminSort'];
 export type ParameterAdminUsername = components['parameters']['AdminUsername'];
 export type ParameterAliasDomainName = components['parameters']['AliasDomainName'];
@@ -25519,6 +26641,8 @@ export type ParameterRspamdSettingsRuleId = components['parameters']['RspamdSett
 export type ParameterRspamdSettingsRuleSort = components['parameters']['RspamdSettingsRuleSort'];
 export type ParameterSearch = components['parameters']['Search'];
 export type ParameterSenderSettingsMailbox = components['parameters']['SenderSettingsMailbox'];
+export type ParameterServiceName = components['parameters']['ServiceName'];
+export type ParameterSettingsServiceSort = components['parameters']['SettingsServiceSort'];
 export type ParameterSettingsValidateOnly = components['parameters']['SettingsValidateOnly'];
 export type ParameterSieveFilterId = components['parameters']['SieveFilterId'];
 export type ParameterSieveFilterSort = components['parameters']['SieveFilterSort'];
@@ -25552,6 +26676,37 @@ export interface operations {
                 };
                 content?: never;
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listAcmeCertificateAuthorities: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of items to skip. */
+                offset?: components["parameters"]["Offset"];
+                /** @description Sort direction. Each list documents its default. */
+                order?: components["parameters"]["Order"];
+                /**
+                 * @description Case-insensitive substring search over the list's documented search fields. Leading and trailing
+                 *     whitespace is ignored; an empty value means no search.
+                 */
+                q?: components["parameters"]["Search"];
+                /** @description Sort field. Default `name` with `order=asc`, compared without regard to letter case. */
+                sort?: components["parameters"]["AcmeCertificateAuthoritySort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AcmeCertificateAuthorityListResponse"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["ServiceSettingsNotSupported"];
+            422: components["responses"]["ValidationFailed"];
             500: components["responses"]["InternalError"];
         };
     };
@@ -36233,6 +37388,149 @@ export interface operations {
             504: components["responses"]["RspamdUiPasswordOutcomeUnknown"];
         };
     };
+    listSettingsServices: {
+        parameters: {
+            query?: {
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of items to skip. */
+                offset?: components["parameters"]["Offset"];
+                /** @description Sort direction. Each list documents its default. */
+                order?: components["parameters"]["Order"];
+                /**
+                 * @description Case-insensitive substring search over the list's documented search fields. Leading and trailing
+                 *     whitespace is ignored; an empty value means no search.
+                 */
+                q?: components["parameters"]["Search"];
+                /** @description Sort field. Default `name` with `order=asc`. */
+                sort?: components["parameters"]["SettingsServiceSort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["SettingsServiceListResponse"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["ServiceSettingsNotSupported"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["SettingsTemporaryFailure"];
+        };
+    };
+    getServiceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Name of a service that publishes settings, for example `acme`. Its container is
+                 *     `<service>-mailcow`.
+                 */
+                service: components["parameters"]["ServiceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ServiceSettingsResponse"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ServiceSettingsNotSupported"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["SettingsTemporaryFailure"];
+        };
+    };
+    updateServiceSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description `ETag` from a previous read, or `*`. When it does not match the current representation, the
+                 *     request fails with `412` and nothing changes.
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /**
+                 * @description Name of a service that publishes settings, for example `acme`. Its container is
+                 *     `<service>-mailcow`.
+                 */
+                service: components["parameters"]["ServiceName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["ServiceSettingsPatch"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ServiceSettingsUpdatedResponse"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ServiceSettingsNotSupported"];
+            412: components["responses"]["PreconditionFailed"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["SettingsTemporaryFailure"];
+        };
+    };
+    runServiceJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Name of a service that publishes settings, for example `acme`. Its container is
+                 *     `<service>-mailcow`.
+                 */
+                service: components["parameters"]["ServiceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ServiceJobRunResponse"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ServiceJobRunConflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["MonitoringTemporaryFailure"];
+            504: components["responses"]["ServiceOutcomeUnknown"];
+        };
+    };
+    getServiceStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Name of a service that publishes settings, for example `acme`. Its container is
+                 *     `<service>-mailcow`.
+                 */
+                service: components["parameters"]["ServiceName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ServiceStatusResponse"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ServiceSettingsNotSupported"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["SettingsTemporaryFailure"];
+        };
+    };
     getUiTexts: {
         parameters: {
             query?: never;
@@ -37631,6 +38929,10 @@ export const pathsSenderPermissionCandidatesGetParametersQueryTypeValues: Readon
 export const pathsSyncSourcesGetParametersQuerySortValues: ReadonlyArray<FlattenedDeepRequired<paths>["/sync-sources"]["get"]["parameters"]["query"]["sort"]> = ["id", "name", "remoteHost", "scope", "active"];
 export const accountBulkActionRequestActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccountBulkActionRequest"]["action"]> = ["activate", "deactivate", "suspendSecondFactors", "delete"];
 export const accountSecondFactorStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AccountSecondFactorStatus"]> = ["none", "active", "suspended"];
+export const acmeCaCertificateSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AcmeCaCertificate"]["source"]> = ["interface", "file"];
+export const acmeCertificateKeyTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AcmeCertificate"]["keyType"]> = ["rsa", "ecdsa"];
+export const acmeCertificateAuthorityExternalAccountBindingValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AcmeCertificateAuthority"]["externalAccountBinding"]> = ["none", "optional", "required"];
+export const acmeStatusKeyTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AcmeStatus"]["keyType"]> = ["rsa", "ecdsa"];
 export const aliasBulkActionRequestActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AliasBulkActionRequest"]["action"]> = ["activate", "deactivate", "showInGroupware", "hideInGroupware", "delete", "copyOverAliasDomains"];
 export const aliasCapabilitiesDkimKeySizesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AliasCapabilities"]["dkimKeySizes"]> = [1024, 2048, 3072, 4096];
 export const aliasCapabilitiesRateLimitFramesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AliasCapabilities"]["rateLimitFrames"]> = ["second", "minute", "hour", "day"];
@@ -37656,11 +38958,11 @@ export const apiKeyStatusValues: ReadonlyArray<FlattenedDeepRequired<components>
 export const appleProfileRequestVariantValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppleProfileRequest"]["variant"]> = ["email", "emailAndDav"];
 export const appLinkSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppLink"]["source"]> = ["builtIn", "operator"];
 export const appPasswordProtocolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppPasswordProtocol"]> = ["imap", "pop3", "smtp", "sieve", "activeSync", "dav"];
-export const auditEventTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditEventType"]> = ["signIn", "signOut", "preferencesUpdate", "passkeyRegistration", "passkeyRename", "passkeyRemoval", "apiKeyCreation", "apiKeyRevocation", "syncJobCreation", "syncJobUpdate", "syncJobReschedule", "syncJobDeletion", "domainCreation", "domainUpdate", "domainDeletion", "domainFooterUpdate", "domainTemplateCreation", "domainTemplateUpdate", "domainTemplateDeletion", "dkimKeyGeneration", "dkimKeyImport", "dkimKeyCopy", "dkimKeyDeletion", "dkimPrivateKeyExport", "dkimDnsPublication", "mtaStsPolicyCreation", "mtaStsPolicyUpdate", "mailboxCreation", "mailboxUpdate", "mailboxDeletion", "mailboxRename", "mailboxTemplateCreation", "mailboxTemplateUpdate", "mailboxTemplateDeletion", "identityProviderCreation", "identityProviderUpdate", "identityProviderDeletion", "identityProviderConnectionTest", "identitySyncSettingsUpdate", "identitySyncRequested", "identityLinkDeletion", "identityProviderSessionEnd", "oauth2ClientCreation", "oauth2ClientUpdate", "oauth2ClientSecretRegeneration", "oauth2ClientTokenRevocation", "oauth2ClientDeletion", "adminCreation", "adminUpdate", "adminDeletion", "adminSecondFactorSuspension", "domainAdminCreation", "domainAdminUpdate", "domainAdminDeletion", "domainAdminSecondFactorSuspension", "ssoTokenIssue", "impersonationStart", "impersonationEnd", "webmailSignInOnBehalf", "relayhostCreation", "relayhostUpdate", "relayhostDeletion", "relayhostTest", "relayhostAssignmentUpdate", "transportCreation", "transportUpdate", "transportDeletion", "transportTest", "bccMapCreation", "bccMapUpdate", "bccMapDeletion", "recipientMapCreation", "recipientMapUpdate", "recipientMapDeletion", "tlsPolicyMapCreation", "tlsPolicyMapUpdate", "tlsPolicyMapDeletion", "forwardingHostCreation", "forwardingHostUpdate", "forwardingHostDeletion", "containerStart", "containerStop", "containerRestart", "mailQueueDelivery", "mailQueueHold", "mailQueueRelease", "mailQueueDeletion", "mailQueueFlush", "mailQueuePurge", "mailQueueMessageView", "fail2banSettingsUpdate", "fail2banRulesReplacement", "fail2banRulesReset", "fail2banBanLift", "fail2banAllBansLift", "fail2banBanAllowlisting", "fail2banBanDenylisting", "fail2banBanListIdRotation", "quarantineItemRelease", "quarantineItemSpamLearning", "quarantineItemDeletion", "quarantineSettingsUpdate", "quarantineNotificationSettingsUpdate", "spamScoreUpdate", "spamScoreReset", "spamPolicyEntryCreation", "spamPolicyEntryRemoval", "rateLimitUpdate", "rateLimitRemoval", "rateLimitBucketReset", "logoReplacement", "logoDeletion", "uiTextsUpdate", "loginPageUpdate", "appLinksUpdate", "brandColorsUpdate", "ipCheckUpdate", "passwordPolicyUpdate", "passwordResetNotificationUpdate", "quotaNotificationUpdate", "quotaNotificationRecipientsUpdate", "rspamdSettingsRuleCreation", "rspamdSettingsRuleUpdate", "rspamdSettingsRuleDeletion", "rspamdRegexMapReplacement", "globalSieveFilterReplacement", "rspamdUiPasswordChange", "legacyApiCorsUpdate", "massMailJobCreation", "massMailJobCompletion", "massMailJobCancellation", "licenseVerification", "aliasCreation", "aliasUpdate", "aliasDeletion", "aliasDomainCreation", "aliasDomainUpdate", "aliasDomainDeletion", "resourceCreation", "resourceUpdate", "resourceDeletion", "mailboxSenderSettingsUpdate", "ownPasswordChange", "ownSecondFactorEnrolment", "ownSecondFactorRemoval", "ownRecoveryEmailChange", "passwordResetRequest", "passwordResetCompletion", "appPasswordCreation", "appPasswordUpdate", "appPasswordDeletion", "temporaryAliasCreation", "temporaryAliasUpdate", "temporaryAliasDeletion", "sieveFilterCreation", "sieveFilterUpdate", "sieveFilterDeletion", "pushNotificationSettingsUpdate", "pushNotificationSettingsDeletion", "pushNotificationVerification", "mailSettingsUpdate", "recentLoginsClear", "activeSyncCacheReset", "groupwareProfileReset", "webmailHandOff", "mailboxGroupCreation", "mailboxGroupUpdate", "mailboxGroupDeletion", "syncSourceCreation", "syncSourceUpdate", "syncSourceDeletion", "syncSourceConnection", "syncQueueSettingsUpdate", "legacyApiKeyCreation", "legacyApiKeyUpdate", "legacyApiKeyDeletion", "legacyApiKeyRegeneration"];
+export const auditEventTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditEventType"]> = ["signIn", "signOut", "preferencesUpdate", "passkeyRegistration", "passkeyRename", "passkeyRemoval", "apiKeyCreation", "apiKeyRevocation", "syncJobCreation", "syncJobUpdate", "syncJobReschedule", "syncJobDeletion", "domainCreation", "domainUpdate", "domainDeletion", "domainFooterUpdate", "domainTemplateCreation", "domainTemplateUpdate", "domainTemplateDeletion", "dkimKeyGeneration", "dkimKeyImport", "dkimKeyCopy", "dkimKeyDeletion", "dkimPrivateKeyExport", "dkimDnsPublication", "mtaStsPolicyCreation", "mtaStsPolicyUpdate", "mailboxCreation", "mailboxUpdate", "mailboxDeletion", "mailboxRename", "mailboxTemplateCreation", "mailboxTemplateUpdate", "mailboxTemplateDeletion", "identityProviderCreation", "identityProviderUpdate", "identityProviderDeletion", "identityProviderConnectionTest", "identitySyncSettingsUpdate", "identitySyncRequested", "identityLinkDeletion", "identityProviderSessionEnd", "oauth2ClientCreation", "oauth2ClientUpdate", "oauth2ClientSecretRegeneration", "oauth2ClientTokenRevocation", "oauth2ClientDeletion", "adminCreation", "adminUpdate", "adminDeletion", "adminSecondFactorSuspension", "domainAdminCreation", "domainAdminUpdate", "domainAdminDeletion", "domainAdminSecondFactorSuspension", "ssoTokenIssue", "impersonationStart", "impersonationEnd", "webmailSignInOnBehalf", "relayhostCreation", "relayhostUpdate", "relayhostDeletion", "relayhostTest", "relayhostAssignmentUpdate", "transportCreation", "transportUpdate", "transportDeletion", "transportTest", "bccMapCreation", "bccMapUpdate", "bccMapDeletion", "recipientMapCreation", "recipientMapUpdate", "recipientMapDeletion", "tlsPolicyMapCreation", "tlsPolicyMapUpdate", "tlsPolicyMapDeletion", "forwardingHostCreation", "forwardingHostUpdate", "forwardingHostDeletion", "containerStart", "containerStop", "containerRestart", "mailQueueDelivery", "mailQueueHold", "mailQueueRelease", "mailQueueDeletion", "mailQueueFlush", "mailQueuePurge", "mailQueueMessageView", "fail2banSettingsUpdate", "fail2banRulesReplacement", "fail2banRulesReset", "fail2banBanLift", "fail2banAllBansLift", "fail2banBanAllowlisting", "fail2banBanDenylisting", "fail2banBanListIdRotation", "quarantineItemRelease", "quarantineItemSpamLearning", "quarantineItemDeletion", "quarantineSettingsUpdate", "quarantineNotificationSettingsUpdate", "spamScoreUpdate", "spamScoreReset", "spamPolicyEntryCreation", "spamPolicyEntryRemoval", "rateLimitUpdate", "rateLimitRemoval", "rateLimitBucketReset", "logoReplacement", "logoDeletion", "uiTextsUpdate", "loginPageUpdate", "appLinksUpdate", "brandColorsUpdate", "ipCheckUpdate", "passwordPolicyUpdate", "passwordResetNotificationUpdate", "quotaNotificationUpdate", "quotaNotificationRecipientsUpdate", "rspamdSettingsRuleCreation", "rspamdSettingsRuleUpdate", "rspamdSettingsRuleDeletion", "rspamdRegexMapReplacement", "globalSieveFilterReplacement", "rspamdUiPasswordChange", "legacyApiCorsUpdate", "massMailJobCreation", "massMailJobCompletion", "massMailJobCancellation", "licenseVerification", "aliasCreation", "aliasUpdate", "aliasDeletion", "aliasDomainCreation", "aliasDomainUpdate", "aliasDomainDeletion", "resourceCreation", "resourceUpdate", "resourceDeletion", "mailboxSenderSettingsUpdate", "ownPasswordChange", "ownSecondFactorEnrolment", "ownSecondFactorRemoval", "ownRecoveryEmailChange", "passwordResetRequest", "passwordResetCompletion", "appPasswordCreation", "appPasswordUpdate", "appPasswordDeletion", "temporaryAliasCreation", "temporaryAliasUpdate", "temporaryAliasDeletion", "sieveFilterCreation", "sieveFilterUpdate", "sieveFilterDeletion", "pushNotificationSettingsUpdate", "pushNotificationSettingsDeletion", "pushNotificationVerification", "mailSettingsUpdate", "recentLoginsClear", "activeSyncCacheReset", "groupwareProfileReset", "webmailHandOff", "mailboxGroupCreation", "mailboxGroupUpdate", "mailboxGroupDeletion", "syncSourceCreation", "syncSourceUpdate", "syncSourceDeletion", "syncSourceConnection", "syncQueueSettingsUpdate", "legacyApiKeyCreation", "legacyApiKeyUpdate", "legacyApiKeyDeletion", "legacyApiKeyRegeneration", "serviceSettingsUpdate", "serviceJobRun"];
 export const auditFailureReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditFailureReason"]> = ["invalidCredentials", "accountInactive", "externalIdentitySource", "unknownPasskey", "passkeyInactive", "roleMismatch", "passkeyVerificationFailed", "challengeExpired", "secondFactorFailed", "secondFactorUnavailable", "verificationUnavailable", "throttled", "registrationFailed", "attributeNotPermitted", "versionOutdated", "validationFailed", "conflict", "temporaryFailure", "permissionDenied", "notFound", "signInStateInvalid", "singleSignOnNotAvailable", "providerRefused", "providerReturnedError", "identityProviderUnavailable", "noEmailAddress", "mailboxNotLinked", "autoCreationOff", "noMatchingMapping", "mailboxCreationFailed", "passwordNotVerifiable", "connectionTestFailed", "outcomeUnknown", "partiallyCompleted", "serviceFailure", "rulesNotRestored", "demoMode", "featureDisabled", "fileUnavailable", "currentPasswordIncorrect", "unknownAccount", "accountNotEligible", "noRecoveryEmail", "tokenLimitReached", "messageNotSent", "invalidResetToken", "lastSecondFactor", "secondFactorRequiredByPolicy", "notConfigured"];
 export const auditImpersonatedAccountRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditImpersonatedAccount"]["role"]> = ["mailboxUser", "domainAdmin"];
 export const auditOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditOutcome"]> = ["success", "failure"];
-export const auditTargetTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditTarget"]["type"]> = ["apiKey", "passkey", "preferences", "session", "syncJob", "domain", "domainTemplate", "domainFooter", "dkimKey", "mtaStsPolicy", "identityProvider", "oauth2Client", "mailbox", "mailboxTemplate", "admin", "domainAdmin", "ssoToken", "impersonation", "relayhost", "domainRelayhostAssignment", "mailboxRelayhostAssignment", "transport", "bccMap", "recipientMap", "tlsPolicyMap", "forwardingHost", "container", "mailQueue", "mailQueueMessage", "fail2banSettings", "fail2banRules", "fail2banActiveBan", "fail2banBanListId", "quarantineItem", "quarantineSettings", "quarantineNotificationSettings", "spamScore", "spamPolicyEntry", "rateLimit", "rateLimitBucket", "logo", "uiTexts", "loginPage", "appLinks", "brandColors", "ipCheck", "passwordPolicy", "passwordResetNotification", "quotaNotification", "quotaNotificationRecipients", "rspamdSettingsRule", "rspamdRegexMap", "globalSieveFilter", "rspamdUiPassword", "legacyApiCors", "massMailJob", "license", "alias", "aliasDomain", "resource", "mailboxSenderSettings", "accountPassword", "secondFactor", "recoveryEmail", "passwordReset", "appPassword", "temporaryAlias", "sieveFilter", "pushNotificationSettings", "mailSettings", "recentLogins", "groupwareData", "webmailHandOff", "mailboxGroup", "syncSource", "syncQueue", "legacyApiKey"];
+export const auditTargetTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditTarget"]["type"]> = ["apiKey", "passkey", "preferences", "session", "syncJob", "domain", "domainTemplate", "domainFooter", "dkimKey", "mtaStsPolicy", "identityProvider", "oauth2Client", "mailbox", "mailboxTemplate", "admin", "domainAdmin", "ssoToken", "impersonation", "relayhost", "domainRelayhostAssignment", "mailboxRelayhostAssignment", "transport", "bccMap", "recipientMap", "tlsPolicyMap", "forwardingHost", "container", "mailQueue", "mailQueueMessage", "fail2banSettings", "fail2banRules", "fail2banActiveBan", "fail2banBanListId", "quarantineItem", "quarantineSettings", "quarantineNotificationSettings", "spamScore", "spamPolicyEntry", "rateLimit", "rateLimitBucket", "logo", "uiTexts", "loginPage", "appLinks", "brandColors", "ipCheck", "passwordPolicy", "passwordResetNotification", "quotaNotification", "quotaNotificationRecipients", "rspamdSettingsRule", "rspamdRegexMap", "globalSieveFilter", "rspamdUiPassword", "legacyApiCors", "massMailJob", "license", "alias", "aliasDomain", "resource", "mailboxSenderSettings", "accountPassword", "secondFactor", "recoveryEmail", "passwordReset", "appPassword", "temporaryAlias", "sieveFilter", "pushNotificationSettings", "mailSettings", "recentLogins", "groupwareData", "webmailHandOff", "mailboxGroup", "syncSource", "syncQueue", "legacyApiKey", "service"];
 export const authMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuthMethod"]> = ["password", "passwordAndSecondFactor", "passkey", "apiKey", "ssoToken", "singleSignOn", "directoryPassword", "directoryPasswordAndSecondFactor", "providerPassword", "providerPasswordAndSecondFactor"];
 export const bccDestinationChoiceKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BccDestinationChoiceKind"]> = ["domain", "aliasDomain", "mailbox", "alias", "aliasDomainAddress"];
 export const bccMapBulkActionRequestActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BccMapBulkActionRequest"]["action"]> = ["activate", "deactivate", "switchToSender", "switchToRecipient", "delete"];
@@ -37724,7 +39026,7 @@ export const impersonationTargetRoleValues: ReadonlyArray<FlattenedDeepRequired<
 export const impersonationPermissionFlagProblemRequiredFlagsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImpersonationPermissionFlagProblem"]["requiredFlags"]> = ["loginAs"];
 export const impersonationStartRequestRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImpersonationStartRequest"]["role"]> = ["mailboxUser", "domainAdmin"];
 export const installationUpdateStatusStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InstallationUpdateStatus"]["status"]> = ["upToDate", "updateAvailable", "checkFailed", "disabled"];
-export const knownProblemTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["KnownProblemType"]> = ["/api/v2/problems/validation-failed", "/api/v2/problems/unauthenticated", "/api/v2/problems/forbidden", "/api/v2/problems/csrf-token-mismatch", "/api/v2/problems/session-required", "/api/v2/problems/pending-action-required", "/api/v2/problems/too-many-requests", "/api/v2/problems/sign-in-failed", "/api/v2/problems/sign-in-expired", "/api/v2/problems/second-factor-required", "/api/v2/problems/second-factor-failed", "/api/v2/problems/second-factor-unavailable", "/api/v2/problems/temporary-verification-failure", "/api/v2/problems/passkey-registration-failed", "/api/v2/problems/api-key-invalid", "/api/v2/problems/api-key-expired", "/api/v2/problems/api-key-revoked", "/api/v2/problems/api-key-source-not-allowed", "/api/v2/problems/insufficient-key-scope", "/api/v2/problems/service-unavailable", "/api/v2/problems/sync-job-exists", "/api/v2/problems/domain-exists", "/api/v2/problems/domain-not-empty", "/api/v2/problems/domain-template-name-exists", "/api/v2/problems/domain-template-protected", "/api/v2/problems/attribute-not-permitted", "/api/v2/problems/temporary-failure", "/api/v2/problems/dkim-key-exists", "/api/v2/problems/dkim-private-key-export-disabled", "/api/v2/problems/dkim-dns-publication-disabled", "/api/v2/problems/mta-sts-policy-exists", "/api/v2/problems/address-in-use", "/api/v2/problems/mailbox-limit-reached", "/api/v2/problems/mailbox-not-renamable", "/api/v2/problems/mailbox-rename-incomplete", "/api/v2/problems/outcome-unknown", "/api/v2/problems/mailbox-template-name-exists", "/api/v2/problems/mailbox-template-protected", "/api/v2/problems/identity-provider-not-configured", "/api/v2/problems/identity-provider-in-use", "/api/v2/problems/single-sign-on-not-available", "/api/v2/problems/sign-in-state-invalid", "/api/v2/problems/identity-provider-unavailable", "/api/v2/problems/identity-provider-session-ended", "/api/v2/problems/account-exists", "/api/v2/problems/last-active-admin", "/api/v2/problems/cannot-delete-own-account", "/api/v2/problems/already-impersonating", "/api/v2/problems/impersonation-ended", "/api/v2/problems/not-allowed-while-impersonating", "/api/v2/problems/webmail-on-behalf-disabled", "/api/v2/problems/account-inactive", "/api/v2/problems/routing-entry-exists", "/api/v2/problems/next-hop-credentials-differ", "/api/v2/problems/next-hop-interferes", "/api/v2/problems/permission-flag-required", "/api/v2/problems/container-protected", "/api/v2/problems/container-not-running", "/api/v2/problems/container-action-failed", "/api/v2/problems/mail-service-not-running", "/api/v2/problems/queue-action-failed", "/api/v2/problems/ban-rules-not-restored", "/api/v2/problems/ip-check-disabled", "/api/v2/problems/spam-policy-entry-exists", "/api/v2/problems/quarantine-message-too-large", "/api/v2/problems/quarantine-message-too-complex", "/api/v2/problems/quarantine-item-busy", "/api/v2/problems/quarantine-delivery-refused", "/api/v2/problems/demo-mode", "/api/v2/problems/feature-disabled", "/api/v2/problems/regex-map-unavailable", "/api/v2/problems/global-sieve-filter-unavailable", "/api/v2/problems/mass-mail-already-running", "/api/v2/problems/mass-mail-recipient-count-changed", "/api/v2/problems/domain-alias-limit-reached", "/api/v2/problems/alias-domain-already-exists", "/api/v2/problems/not-primary-domain-alias", "/api/v2/problems/current-password-incorrect", "/api/v2/problems/password-managed-externally", "/api/v2/problems/password-reset-unavailable", "/api/v2/problems/invalid-reset-token", "/api/v2/problems/second-factor-enrolment-expired", "/api/v2/problems/second-factor-enrolment-failed", "/api/v2/problems/last-second-factor", "/api/v2/problems/second-factor-required-by-policy", "/api/v2/problems/push-notifications-not-configured", "/api/v2/problems/groupware-disabled"];
+export const knownProblemTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["KnownProblemType"]> = ["/api/v2/problems/validation-failed", "/api/v2/problems/unauthenticated", "/api/v2/problems/forbidden", "/api/v2/problems/csrf-token-mismatch", "/api/v2/problems/session-required", "/api/v2/problems/pending-action-required", "/api/v2/problems/too-many-requests", "/api/v2/problems/sign-in-failed", "/api/v2/problems/sign-in-expired", "/api/v2/problems/second-factor-required", "/api/v2/problems/second-factor-failed", "/api/v2/problems/second-factor-unavailable", "/api/v2/problems/temporary-verification-failure", "/api/v2/problems/passkey-registration-failed", "/api/v2/problems/api-key-invalid", "/api/v2/problems/api-key-expired", "/api/v2/problems/api-key-revoked", "/api/v2/problems/api-key-source-not-allowed", "/api/v2/problems/insufficient-key-scope", "/api/v2/problems/service-unavailable", "/api/v2/problems/sync-job-exists", "/api/v2/problems/domain-exists", "/api/v2/problems/domain-not-empty", "/api/v2/problems/domain-template-name-exists", "/api/v2/problems/domain-template-protected", "/api/v2/problems/attribute-not-permitted", "/api/v2/problems/temporary-failure", "/api/v2/problems/dkim-key-exists", "/api/v2/problems/dkim-private-key-export-disabled", "/api/v2/problems/dkim-dns-publication-disabled", "/api/v2/problems/mta-sts-policy-exists", "/api/v2/problems/address-in-use", "/api/v2/problems/mailbox-limit-reached", "/api/v2/problems/mailbox-not-renamable", "/api/v2/problems/mailbox-rename-incomplete", "/api/v2/problems/outcome-unknown", "/api/v2/problems/mailbox-template-name-exists", "/api/v2/problems/mailbox-template-protected", "/api/v2/problems/identity-provider-not-configured", "/api/v2/problems/identity-provider-in-use", "/api/v2/problems/single-sign-on-not-available", "/api/v2/problems/sign-in-state-invalid", "/api/v2/problems/identity-provider-unavailable", "/api/v2/problems/identity-provider-session-ended", "/api/v2/problems/account-exists", "/api/v2/problems/last-active-admin", "/api/v2/problems/cannot-delete-own-account", "/api/v2/problems/already-impersonating", "/api/v2/problems/impersonation-ended", "/api/v2/problems/not-allowed-while-impersonating", "/api/v2/problems/webmail-on-behalf-disabled", "/api/v2/problems/account-inactive", "/api/v2/problems/routing-entry-exists", "/api/v2/problems/next-hop-credentials-differ", "/api/v2/problems/next-hop-interferes", "/api/v2/problems/permission-flag-required", "/api/v2/problems/container-protected", "/api/v2/problems/container-not-running", "/api/v2/problems/container-action-failed", "/api/v2/problems/mail-service-not-running", "/api/v2/problems/queue-action-failed", "/api/v2/problems/ban-rules-not-restored", "/api/v2/problems/ip-check-disabled", "/api/v2/problems/spam-policy-entry-exists", "/api/v2/problems/quarantine-message-too-large", "/api/v2/problems/quarantine-message-too-complex", "/api/v2/problems/quarantine-item-busy", "/api/v2/problems/quarantine-delivery-refused", "/api/v2/problems/demo-mode", "/api/v2/problems/feature-disabled", "/api/v2/problems/regex-map-unavailable", "/api/v2/problems/global-sieve-filter-unavailable", "/api/v2/problems/mass-mail-already-running", "/api/v2/problems/mass-mail-recipient-count-changed", "/api/v2/problems/domain-alias-limit-reached", "/api/v2/problems/alias-domain-already-exists", "/api/v2/problems/not-primary-domain-alias", "/api/v2/problems/current-password-incorrect", "/api/v2/problems/password-managed-externally", "/api/v2/problems/password-reset-unavailable", "/api/v2/problems/invalid-reset-token", "/api/v2/problems/second-factor-enrolment-expired", "/api/v2/problems/second-factor-enrolment-failed", "/api/v2/problems/last-second-factor", "/api/v2/problems/second-factor-required-by-policy", "/api/v2/problems/push-notifications-not-configured", "/api/v2/problems/groupware-disabled", "/api/v2/problems/service-container-unreachable"];
 export const legacyApiCorsSettingsAllowedMethodsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LegacyApiCorsSettings"]["allowedMethods"]> = ["GET", "POST", "PUT", "DELETE"];
 export const legacyApiCorsSettingsPatchAllowedMethodsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LegacyApiCorsSettingsPatch"]["allowedMethods"]> = ["GET", "POST", "PUT", "DELETE"];
 export const legacyApiKeyAccessLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LegacyApiKey"]["accessLevel"]> = ["readOnly", "readWrite"];
@@ -37839,6 +39141,19 @@ export const routingPermissionFlagProblemRequiredFlagsValues: ReadonlyArray<Flat
 export const secondFactorMethodTierValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SecondFactorMethod"]["tier"]> = ["primary", "advanced"];
 export const secondFactorTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SecondFactorType"]> = ["webauthn", "totp", "yubiOtp"];
 export const selfServicePermissionFlagProblemRequiredFlagsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SelfServicePermissionFlagProblem"]["requiredFlags"]> = ["appPasswds", "spamAlias", "filters", "pushover", "delimiterAction", "tlsPolicy", "easReset", "sogoProfileReset", "pwReset"];
+export const serviceCredentialFieldTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceCredentialField"]["type"]> = ["text", "secret", "url"];
+export const serviceJobStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceJob"]["state"]> = ["running", "waiting", "idle"];
+export const serviceOutcomeUnknownProblemStepValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceOutcomeUnknownProblem"]["step"]> = ["jobRun"];
+export const serviceSettingBoolTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceSettingBool"]["type"]> = ["bool"];
+export const serviceSettingChoiceTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceSettingChoice"]["type"]> = ["choice"];
+export const serviceSettingCredentialsTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceSettingCredentials"]["type"]> = ["credentials"];
+export const serviceSettingEmailTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceSettingEmail"]["type"]> = ["email"];
+export const serviceSettingHostsTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceSettingHosts"]["type"]> = ["hosts"];
+export const serviceSettingPemTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceSettingPem"]["type"]> = ["pem"];
+export const serviceSettingSecretTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceSettingSecret"]["type"]> = ["secret"];
+export const serviceSettingSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceSettingSource"]> = ["interface", "mailcowConf", "global"];
+export const serviceSettingTextTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceSettingText"]["type"]> = ["text"];
+export const serviceSettingUrlTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ServiceSettingUrl"]["type"]> = ["url"];
 export const sessionAuthMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Session"]["authMethod"]> = ["password", "passwordAndSecondFactor", "passkey", "ssoToken", "singleSignOn", "directoryPassword", "directoryPasswordAndSecondFactor", "providerPassword", "providerPasswordAndSecondFactor"];
 export const sessionStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SessionState"]> = ["anonymous", "pendingSecondFactor", "restricted", "active"];
 export const settingsCapabilitiesLogosAcceptedMediaTypesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SettingsCapabilities"]["logos"]["acceptedMediaTypes"]> = ["image/png", "image/jpeg", "image/gif", "image/svg+xml"];
@@ -37871,7 +39186,7 @@ export const tlsPolicyValues: ReadonlyArray<FlattenedDeepRequired<components>["s
 export const tlsPolicyMapBulkActionRequestActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TlsPolicyMapBulkActionRequest"]["action"]> = ["activate", "deactivate", "delete"];
 export const totpSecondFactorTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TotpSecondFactor"]["type"]> = ["totp"];
 export const transportBulkActionRequestActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TransportBulkActionRequest"]["action"]> = ["activate", "deactivate", "delete"];
-export const typeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["type"]> = ["apiKey", "passkey", "preferences", "session", "syncJob", "domain", "domainTemplate", "domainFooter", "dkimKey", "mtaStsPolicy", "identityProvider", "oauth2Client", "mailbox", "mailboxTemplate", "admin", "domainAdmin", "ssoToken", "impersonation", "relayhost", "domainRelayhostAssignment", "mailboxRelayhostAssignment", "transport", "bccMap", "recipientMap", "tlsPolicyMap", "forwardingHost", "container", "mailQueue", "mailQueueMessage", "fail2banSettings", "fail2banRules", "fail2banActiveBan", "fail2banBanListId", "quarantineItem", "quarantineSettings", "quarantineNotificationSettings", "spamScore", "spamPolicyEntry", "rateLimit", "rateLimitBucket", "logo", "uiTexts", "loginPage", "appLinks", "brandColors", "ipCheck", "passwordPolicy", "passwordResetNotification", "quotaNotification", "quotaNotificationRecipients", "rspamdSettingsRule", "rspamdRegexMap", "globalSieveFilter", "rspamdUiPassword", "legacyApiCors", "massMailJob", "license", "alias", "aliasDomain", "resource", "mailboxSenderSettings", "accountPassword", "secondFactor", "recoveryEmail", "passwordReset", "appPassword", "temporaryAlias", "sieveFilter", "pushNotificationSettings", "mailSettings", "recentLogins", "groupwareData", "webmailHandOff", "mailboxGroup", "syncSource", "syncQueue", "legacyApiKey"];
+export const typeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["type"]> = ["apiKey", "passkey", "preferences", "session", "syncJob", "domain", "domainTemplate", "domainFooter", "dkimKey", "mtaStsPolicy", "identityProvider", "oauth2Client", "mailbox", "mailboxTemplate", "admin", "domainAdmin", "ssoToken", "impersonation", "relayhost", "domainRelayhostAssignment", "mailboxRelayhostAssignment", "transport", "bccMap", "recipientMap", "tlsPolicyMap", "forwardingHost", "container", "mailQueue", "mailQueueMessage", "fail2banSettings", "fail2banRules", "fail2banActiveBan", "fail2banBanListId", "quarantineItem", "quarantineSettings", "quarantineNotificationSettings", "spamScore", "spamPolicyEntry", "rateLimit", "rateLimitBucket", "logo", "uiTexts", "loginPage", "appLinks", "brandColors", "ipCheck", "passwordPolicy", "passwordResetNotification", "quotaNotification", "quotaNotificationRecipients", "rspamdSettingsRule", "rspamdRegexMap", "globalSieveFilter", "rspamdUiPassword", "legacyApiCors", "massMailJob", "license", "alias", "aliasDomain", "resource", "mailboxSenderSettings", "accountPassword", "secondFactor", "recoveryEmail", "passwordReset", "appPassword", "temporaryAlias", "sieveFilter", "pushNotificationSettings", "mailSettings", "recentLogins", "groupwareData", "webmailHandOff", "mailboxGroup", "syncSource", "syncQueue", "legacyApiKey", "service"];
 export const uiTextsAnnouncementTypeOneOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UiTextsAnnouncement"]["type"]> = ["info", "warning", "danger"];
 export const uiTextsPatchAnnouncementTypeOneOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UiTextsPatch"]["announcement"]["type"]> = ["info", "warning", "danger"];
 export const validationRuleCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ValidationRuleCode"]> = ["required", "invalidType", "tooShort", "tooLong", "tooMany", "outOfRange", "notInList", "invalidFormat", "mustBeInFuture", "notFound", "notEligible", "optionNotAllowed", "optionContainsSpace", "customParamsNotPermitted", "invalidRegex", "immutable", "notMultipleOf", "mustNotExceed", "belowInUse", "reserved", "invalidPrivateKey", "encryptedPrivateKey", "unsupportedKeyType", "keyLengthOutOfRange", "sameAsSource", "missingCharacterClass", "conflictsWith", "unchanged", "secretRequired", "duplicate", "unknownField", "notResolvable", "invalidCharacter", "missingCaptureGroup", "invalidTemplate", "unsupportedImageType", "invalidImage", "imageDimensionsExceeded", "unsafeSvgContent", "insufficientContrast", "invalidRegexLine", "unbalancedStructure", "mutuallyExclusive", "tooFew", "preHashedPassword", "sieveSyntax"];
@@ -37892,6 +39207,9 @@ export const componentsResponsesFail2BanSettingsResponseHeadersAuditRecordedValu
 export const componentsResponsesMailQueueActionFailedHeadersAuditRecordedValues: ReadonlyArray<FlattenedDeepRequired<components>["responses"]["MailQueueActionFailed"]["headers"]["Audit-Recorded"]> = ["false"];
 export const componentsResponsesMailQueueActionResultResponseHeadersAuditRecordedValues: ReadonlyArray<FlattenedDeepRequired<components>["responses"]["MailQueueActionResultResponse"]["headers"]["Audit-Recorded"]> = ["false"];
 export const componentsResponsesMonitoringOutcomeUnknownHeadersAuditRecordedValues: ReadonlyArray<FlattenedDeepRequired<components>["responses"]["MonitoringOutcomeUnknown"]["headers"]["Audit-Recorded"]> = ["false"];
+export const componentsResponsesServiceJobRunResponseHeadersAuditRecordedValues: ReadonlyArray<FlattenedDeepRequired<components>["responses"]["ServiceJobRunResponse"]["headers"]["Audit-Recorded"]> = ["false"];
+export const componentsResponsesServiceOutcomeUnknownHeadersAuditRecordedValues: ReadonlyArray<FlattenedDeepRequired<components>["responses"]["ServiceOutcomeUnknown"]["headers"]["Audit-Recorded"]> = ["false"];
+export const componentsParametersAcmeCertificateAuthoritySortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["AcmeCertificateAuthoritySort"]> = ["name", "id"];
 export const componentsParametersAdminSortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["AdminSort"]> = ["username", "active", "createdAt", "modifiedAt"];
 export const componentsParametersAliasDomainSortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["AliasDomainSort"]> = ["name", "targetDomain", "active", "createdAt", "modifiedAt"];
 export const componentsParametersAliasSortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["AliasSort"]> = ["id", "address", "domain", "active", "groupwareVisible", "internal", "senderAllowed", "createdAt", "modifiedAt"];
@@ -37939,6 +39257,7 @@ export const componentsParametersResourceSortValues: ReadonlyArray<FlattenedDeep
 export const componentsParametersRspamdHistorySortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["RspamdHistorySort"]> = ["time", "score", "size", "scanTime"];
 export const componentsParametersRspamdRegexMapSortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["RspamdRegexMapSort"]> = ["name", "id"];
 export const componentsParametersRspamdSettingsRuleSortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["RspamdSettingsRuleSort"]> = ["id", "description", "active", "createdAt", "modifiedAt"];
+export const componentsParametersSettingsServiceSortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["SettingsServiceSort"]> = ["name"];
 export const componentsParametersSieveFilterSortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["SieveFilterSort"]> = ["id", "description", "mailbox", "kind", "active", "createdAt", "modifiedAt"];
 export const componentsParametersSpamPolicyEntrySortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["SpamPolicyEntrySort"]> = ["pattern", "createdAt", "id"];
 export const componentsParametersSyncJobSortValues: ReadonlyArray<FlattenedDeepRequired<components>["parameters"]["SyncJobSort"]> = ["id", "mailbox", "remoteHost", "remoteUser", "intervalMinutes", "active", "lastRunAt", "lastResult", "createdAt", "modifiedAt", "priority"];

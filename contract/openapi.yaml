@@ -266,6 +266,13 @@ tags:
     description: The Rspamd and Sieve examples mailcow ships (feature 013).
   - name: Server settings
     description: The settings capabilities and the CORS settings of the legacy API (feature 013).
+  - name: Service settings
+    description: |
+      The settings that mailcow's service containers publish and take from the interface instead of
+      `mailcow.conf`, the status and the jobs of such a service, and the certificate authorities of
+      the ACME page (feature 015). Today only the ACME service publishes settings. Administrators
+      only. Needs mailcow 2026-12: on older installations the operations answer `409`, and
+      `GET /capabilities/settings` says so beforehand (`serviceSettings`).
   - name: Mass mail
     description: Recipient previews and background mass mail jobs delivered into the mailboxes (feature 013).
   - name: License
@@ -14545,6 +14552,275 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '500':
           $ref: '#/components/responses/InternalError'
+  /settings/services:
+    get:
+      operationId: listSettingsServices
+      tags:
+        - Service settings
+      summary: List the services that publish settings
+      description: |
+        Lists the services whose containers publish the settings they take from the interface (legacy
+        "Services"; today only `acme`). A service is listed from what its container wrote to mailcow's
+        shared store at its start and every hour (Redis hash `PM_SERVICES`), so it stays listed while
+        its container is stopped. `q` searches the name. Administrators only, by session or by an
+        administrator's key, read-only keys included.
+
+        Needs mailcow 2026-12. An installation without service settings answers `409`;
+        `GET /capabilities/settings` reports it beforehand (`serviceSettings`).
+      security:
+        - sessionCookie: []
+        - apiKeyAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/SettingsServiceSort'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Search'
+      responses:
+        '200':
+          $ref: '#/components/responses/SettingsServiceListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ServiceSettingsNotSupported'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/SettingsTemporaryFailure'
+  /settings/services/{service}:
+    parameters:
+      - $ref: '#/components/parameters/ServiceName'
+    get:
+      operationId: getServiceSettings
+      tags:
+        - Service settings
+      summary: Get the settings of a service
+      description: |
+        Returns every setting the service publishes, in the order it publishes them, each with its
+        type, its value, where the value comes from (`source`) and whether the running service uses it
+        (`applied`). The description of the settings comes from mailcow's shared store, the values set
+        through an interface from the table `service_settings`, and everything else from the service
+        itself, which is asked once per request through mailcow's container service, for 30 seconds
+        at most. When the service does not answer, the settings are still returned
+        (`reachable: false`): values set through an interface are known, the others are `null`.
+
+        Values of the types `secret` and `credentials` are never returned: the representation says
+        whether one is set, and for `credentials` which names are stored. A setting of a type this API
+        does not know is left out and cannot be changed here.
+
+        A service that publishes no settings answers `404`. Administrators only, by session or by an
+        administrator's key, read-only keys included. Needs mailcow 2026-12 (`409` otherwise).
+      security:
+        - sessionCookie: []
+        - apiKeyAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ServiceSettingsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ServiceSettingsNotSupported'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/SettingsTemporaryFailure'
+    patch:
+      operationId: updateServiceSettings
+      tags:
+        - Service settings
+      summary: Change or reset settings of a service
+      description: |
+        JSON Merge Patch of the values stored for the service: `values` maps setting names to their new
+        value, and `null` removes the stored value, so that `mailcow.conf` applies again (legacy "Reset
+        to mailcow.conf"). Settings that are not sent keep their stored value, also secrets. Several
+        settings are changed together: when one name is unknown or one value is invalid, the request is
+        refused with `422`, every bad entry is named and nothing is stored. Legacy stops at the first
+        bad entry.
+
+        Each value is checked by the type of its setting exactly as mailcow checks it, and stored in the
+        form `mailcow.conf` uses; `ServiceSettingsPatch` lists the rules and their codes. The names of
+        `credentials` are limited to the fields of the entry that the selecting setting names
+        (`selectedBy`): its value in this request, else its stored value, else the value the running
+        service reports. Sent credentials replace all stored ones.
+
+        After storing, the service is asked to read its settings again; it then runs its jobs when a
+        value changed. `meta.reloaded` is `false` when it did not answer within 30 seconds: the values
+        are stored and apply when the service starts or reloads next (legacy warns the same way). The
+        response is the representation read afterwards. A request that changes no stored value still
+        asks for the reload and writes no audit record.
+
+        The body takes the member `values` only. Another member is refused (`unknownField`); its name
+        is repeated in the answer only when it has the form of a member name.
+
+        `If-Match` is optional; interactive clients should send the version tag they read, because the
+        legacy interface edits the same values. Needs an administrator session or a read-write key
+        owned by an administrator. Audited with the names of the settings that changed and of those
+        that were reset, never with a value. A service that publishes no settings answers `404`. Needs
+        mailcow 2026-12 (`409` otherwise).
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - apiKeyAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/ServiceSettingsPatch'
+      responses:
+        '200':
+          $ref: '#/components/responses/ServiceSettingsUpdatedResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ServiceSettingsNotSupported'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/SettingsTemporaryFailure'
+  /settings/services/{service}/status:
+    parameters:
+      - $ref: '#/components/parameters/ServiceName'
+    get:
+      operationId: getServiceStatus
+      tags:
+        - Service settings
+      summary: Get the status of a service and its jobs
+      description: |
+        Returns what the service's process manager reports: when it started, whether it loaded its
+        settings, and each job with its state, its last run and its next run. For `acme` the status
+        also carries the certificates, the TLSA data, the CA certificates in use and the names of the
+        DNS access data (`acme`). The service is asked on every request through mailcow's container
+        service, for 30 seconds at most; nothing is cached. What it reports in another form than
+        documented is left out, and `statusError` says when its own status is missing. When it does
+        not answer, the status says so (`reachable: false`)
+        and carries no further data: the container is not running, or the installation's container
+        service does not offer the process manager yet.
+
+        The status holds no secret and no value of a setting. A service that publishes no settings
+        answers `404`. Administrators only, by session or by an administrator's key, read-only keys
+        included. Needs mailcow 2026-12 (`409` otherwise).
+      security:
+        - sessionCookie: []
+        - apiKeyAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ServiceStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ServiceSettingsNotSupported'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/SettingsTemporaryFailure'
+  /settings/services/{service}/job-runs:
+    parameters:
+      - $ref: '#/components/parameters/ServiceName'
+    post:
+      operationId: runServiceJobs
+      tags:
+        - Service settings
+      summary: Run the jobs of a service now
+      description: |
+        Asks the service's process manager to run all its jobs now (legacy "Check now"; for `acme`:
+        check and renew the certificates). A job that is waiting starts at once, and a job that is
+        running runs again right after it ends. The response comes once the process manager accepted
+        the request; the run continues in the background and shows in the status
+        (`GET /settings/services/{service}/status`). The request takes no body.
+
+        When the process manager does not answer, the request is refused with
+        `service-container-unreachable` and nothing was started. Needs an administrator session or a
+        read-write key owned by an administrator. Audited, also when refused; when the audit log cannot
+        be written before the request is sent, it is refused with `temporary-failure`. A service that
+        publishes no settings answers `404`. Needs mailcow 2026-12 (`409` otherwise).
+      security:
+        - sessionCookie: []
+          csrfToken: []
+        - apiKeyAuth: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ServiceJobRunResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ServiceJobRunConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/MonitoringTemporaryFailure'
+        '504':
+          $ref: '#/components/responses/ServiceOutcomeUnknown'
+  /acme-certificate-authorities:
+    get:
+      operationId: listAcmeCertificateAuthorities
+      tags:
+        - Service settings
+      summary: List the certificate authorities of the ACME page
+      description: |
+        Lists the certificate authorities mailcow ships for the ACME service, one per file of its
+        `AcmeProviders` directory, each with its ACME directory, whether it needs external account
+        binding, whether it issues test certificates and its website. A file that mailcow itself would
+        leave out is left out. The interface turns the chosen authority into the setting
+        `DIRECTORY_URL`; an ACME service of one's own needs no entry. `q` searches the identifier and
+        the name. When mailcow's `data/web/inc` is not mounted into this API, the list holds the
+        authority mailcow ships (Let's Encrypt). At most 100 files of at most 16 KiB each are read;
+        a mounted directory without a valid file gives an empty list.
+
+        Administrators only, by session or by an administrator's key, read-only keys included. Needs
+        mailcow 2026-12 (`409` otherwise).
+      security:
+        - sessionCookie: []
+        - apiKeyAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/AcmeCertificateAuthoritySort'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Search'
+      responses:
+        '200':
+          $ref: '#/components/responses/AcmeCertificateAuthorityListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/ServiceSettingsNotSupported'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /presets/{presetKind}:
     parameters:
       - $ref: '#/components/parameters/PresetKind'
@@ -16740,6 +17016,7 @@ components:
         - /api/v2/problems/second-factor-required-by-policy
         - /api/v2/problems/push-notifications-not-configured
         - /api/v2/problems/groupware-disabled
+        - /api/v2/problems/service-container-unreachable
     PermissionFlagRequiredProblem:
       description: |
         Problem of type `/api/v2/problems/permission-flag-required` (status `403`, G34): the caller's role
@@ -17012,6 +17289,18 @@ components:
           bytes` for scripts and with `stored: true` for names whose HTML-encoded form exceeds 255;
           `mutuallyExclusive` (param `with`) for `password` with `generatePassword`; `tooMany` (param `max`,
           the bulk limit) for bulk targets.
+        - Service settings (feature 015): `unknownField` for a setting the service does not publish and
+          for a credential with another member than `name` and `value` (reported on the entry);
+          `invalidType` (param `expected`) for a value whose JSON type does not fit the setting's type;
+          `invalidFormat` also uses `format: settingName` (names of another form than a setting's,
+          reported once on `values`), `serviceHostName` (a host name, `*.name` or `name.*`),
+          `httpsUrl` (an absolute `https` URL), `email`, `serviceText`, `serviceSecret`,
+          `pemCertificates`, `credentialName`, `credentialValue`, `credentialText` and `singleLine`;
+          `notInList` (param `allowed`) for a `choice` value and for a credential name that is not a
+          field of the selected entry; `tooLong` (param `max`) and `tooMany` (param `max: 50`);
+          `duplicate` (param `duplicateOf`) for a credential name sent twice; `conflictsWith` (param
+          `field`) for access data sent while its selecting setting is reset; `required` on `values`
+          when it is missing or empty. None of them echoes a sent value.
       enum:
         - required
         - invalidType
@@ -19755,6 +20044,8 @@ components:
         - legacyApiKeyUpdate
         - legacyApiKeyDeletion
         - legacyApiKeyRegeneration
+        - serviceSettingsUpdate
+        - serviceJobRun
     AuditOutcome:
       type: string
       enum:
@@ -19841,6 +20132,7 @@ components:
         - syncSource
         - syncQueue
         - legacyApiKey
+        - service
     AuditActor:
       type: object
       description: |
@@ -19952,6 +20244,7 @@ components:
             - syncSource
             - syncQueue
             - legacyApiKey
+            - service
         id:
           oneOf:
             - type: string
@@ -26433,15 +26726,18 @@ components:
       required:
         - id
         - scope
+        - group
         - recordName
         - recordType
         - status
+        - state
         - optional
         - expected
         - found
         - guidance
         - reason
         - notes
+        - tlsa
       properties:
         id:
           type: string
@@ -26450,9 +26746,10 @@ components:
             Stable check identifier, unique within a result. Server-wide checks: `a`, `ptr:ipv4`, `aaaa`,
             `ptr:ipv6`, `tlsa:25` (the TLSA record of the key the server presents) and
             `tlsa-standby:25-<key type>` (the TLSA record of another key of mailcow's ACME client, for
-            example `tlsa-standby:25-rsa`). Checks of the name: `mx`, `autodiscover`, `srv:autodiscover`,
-            `autoconfig`, `mta-sts`, `mta-sts-record`, `tls-rpt`, `spf`, `dmarc`, `dkim:<selector>`,
-            `srv:pop3`, `srv:pop3s`, `srv:imap`, `srv:imaps`, `srv:submission`, `srv:smtps`, `srv:sieve`.
+            example `tlsa-standby:25-rsa`; several come sorted by key type). Checks of the name: `mx`,
+            `autodiscover`, `srv:autodiscover`, `autoconfig`, `mta-sts`, `mta-sts-record`, `tls-rpt`,
+            `spf`, `dmarc`, `dkim:<selector>`, `srv:pop3`, `srv:pop3s`, `srv:imap`, `srv:imaps`,
+            `srv:submission`, `srv:smtps`, `srv:sieve`.
             When the stored DKIM key cannot be read, its check has the identifier `dkim` and the status
             `expectedUnknown`. Later releases may add identifiers.
           examples:
@@ -26492,9 +26789,10 @@ components:
         optional:
           type: boolean
           description: |
-            `true` when the record need not be published: records whose content is up to the operator
-            (SPF, DMARC, TLS reporting), a standby TLSA record, and the active TLSA record as long as the
-            host publishes no TLSA record at all (DANE is not in use).
+            `true` when the record need not be published: SPF and DMARC, whose content is up to the
+            operator, a standby TLSA record, and the active TLSA record as long as the host publishes no
+            TLSA record at all (DANE is not in use). TLS reporting is not optional: mailcow counts a
+            missing record there as missing.
         expected:
           description: |
             The exact expected value in comparison form, or `null` for checks that only give guidance
@@ -26548,6 +26846,7 @@ components:
         - checkedAt
         - serverChecksIncluded
         - summary
+        - stateSummary
         - checks
         - notes
         - zoneFile
@@ -26668,10 +26967,13 @@ components:
           type: string
           description: |
             A zone-file rendering for the name, for import at a DNS provider: an `$ORIGIN` line and one
-            line per checked record inside the name, with absolute names, MX preference 10, SRV priority 0
-            and weight 1, and TXT values quoted and split into strings of at most 255 characters. Checks
-            with an exact expected value contribute that value; SPF, DMARC and TLS reporting contribute
-            the values found, or a commented placeholder when none was found.
+            line per checked record inside the name, in the order of the checks, with absolute names, MX
+            preference 10, SRV priority 0 and weight 1, and TXT values quoted and split into strings of at
+            most 255 characters. Checks with an exact expected value contribute that value; SPF, DMARC and
+            TLS reporting contribute the values found, or a commented placeholder when none was found.
+            As in mailcow's own zone file, an administrator's run also contributes the server-wide
+            records that lie inside the name: the host name's addresses and its TLSA records, the active
+            and the standby one. A check whose expected value is unknown contributes nothing.
     IdentityProviderMappingEntry:
       type: object
       description: |
@@ -33927,6 +34229,13 @@ components:
             `false` when the operator disabled license verification (server setting
             `RESTV2_LICENSE_VERIFICATION`, enabled by default as upstream). The license operations then
             answer `/api/v2/problems/feature-disabled`.
+        serviceSettings:
+          type: boolean
+          description: |
+            Whether this installation offers service settings (feature 015): `true` on mailcow 2026-12
+            and newer, which has the table `service_settings`. While `false`, the operations under
+            `/settings/services` and `GET /acme-certificate-authorities` answer `409`; clients hide the
+            function. Which services publish settings says `GET /settings/services`.
         rspamdWebInterfaceUrl:
           type: string
           format: uri-reference
@@ -34918,6 +35227,1037 @@ components:
           oneOf:
             - type: string
             - type: 'null'
+    SettingsService:
+      type: object
+      description: |
+        A service whose container publishes the settings it takes from the interface (Redis hash
+        `PM_SERVICES`, written by mailcow's process manager `mailcow-pm` in the container). Today only
+        `acme` publishes settings.
+      required:
+        - name
+        - containerName
+        - settingCount
+        - publishedAt
+      properties:
+        name:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{0,31}$
+          description: Name of the service. Identifies it in every operation.
+          examples:
+            - acme
+        containerName:
+          type: string
+          description: Compose service name of its container, as the container operations use it.
+          examples:
+            - acme-mailcow
+        settingCount:
+          type: integer
+          minimum: 0
+          description: Number of settings the service publishes that this API can show and change.
+          examples:
+            - 16
+        publishedAt:
+          description: When the container last published its settings, `null` when it did not say.
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+      additionalProperties: false
+    ServiceSettingSource:
+      type: string
+      description: |
+        Where the value of a setting comes from.
+        - `interface`: stored for this service through an interface (table `service_settings`): this
+          API, the legacy interface or `/api/v1`. It overrides `mailcow.conf` until it is reset.
+        - `mailcowConf`: the environment of the container, which is `mailcow.conf`.
+        - `global`: stored for all services (scope `global` of `service_settings`). No interface sets it;
+          it overrides `mailcow.conf` and is overridden by `interface`.
+      enum:
+        - interface
+        - mailcowConf
+        - global
+    ServiceSettingCommon:
+      type: object
+      description: What every setting of a service carries, whatever its type.
+      required:
+        - name
+        - source
+        - applied
+      properties:
+        name:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+          description: Name of the setting, which is the variable of `mailcow.conf` it overrides.
+          examples:
+            - ADDITIONAL_SAN
+        source:
+          description: |
+            Where the value comes from. `null` when no value is known: nothing is stored, and the
+            service reports none or cannot be reached.
+          oneOf:
+            - $ref: '#/components/schemas/ServiceSettingSource'
+            - type: 'null'
+        applied:
+          description: |
+            Whether the running service uses what is stored. `true` when it uses the stored value, or
+            when nothing is stored and it uses no stored value. `false` when a stored value was not taken
+            over yet, when the service ignores it because it has another form than the type allows, or
+            when a value was reset and the service still uses it. `null` when the service cannot be
+            reached.
+          oneOf:
+            - type: boolean
+            - type: 'null'
+    ServiceSettingBool:
+      description: A setting of the type `bool`, stored as `y` or `n`.
+      allOf:
+        - $ref: '#/components/schemas/ServiceSettingCommon'
+        - type: object
+          required:
+            - type
+            - value
+          properties:
+            type:
+              const: bool
+            value:
+              description: |
+                `true` for `y` or `yes` in any letter case, `false` for every other value, `null` when no
+                value is known.
+              oneOf:
+                - type: boolean
+                - type: 'null'
+    ServiceSettingHosts:
+      description: |
+        A setting of the type `hosts`: host names, stored joined with commas. A name is a host name, a
+        wildcard name (`*.example.org`) or `name.*`, which stands for the name in every mail domain.
+      allOf:
+        - $ref: '#/components/schemas/ServiceSettingCommon'
+        - type: object
+          required:
+            - type
+            - value
+          properties:
+            type:
+              const: hosts
+            value:
+              description: The names, `null` when no value is known.
+              oneOf:
+                - type: array
+                  items:
+                    type: string
+                - type: 'null'
+              examples:
+                - - smtp.example.org
+                  - imap.*
+    ServiceSettingUrl:
+      description: 'A setting of the type `url`: an absolute `https` URL, or an empty string.'
+      allOf:
+        - $ref: '#/components/schemas/ServiceSettingCommon'
+        - type: object
+          required:
+            - type
+            - value
+          properties:
+            type:
+              const: url
+            value:
+              description: The URL, an empty string when it is set to nothing, `null` when no value is known.
+              oneOf:
+                - type: string
+                - type: 'null'
+    ServiceSettingEmail:
+      description: 'A setting of the type `email`: one e-mail address.'
+      allOf:
+        - $ref: '#/components/schemas/ServiceSettingCommon'
+        - type: object
+          required:
+            - type
+            - value
+          properties:
+            type:
+              const: email
+            value:
+              description: The address, `null` when no value is known.
+              oneOf:
+                - type: string
+                - type: 'null'
+    ServiceSettingText:
+      description: 'A setting of the type `text`: up to 256 letters, digits and `. _ ~ : + / = -`, without spaces.'
+      allOf:
+        - $ref: '#/components/schemas/ServiceSettingCommon'
+        - type: object
+          required:
+            - type
+            - value
+          properties:
+            type:
+              const: text
+            value:
+              description: The text, `null` when no value is known.
+              oneOf:
+                - type: string
+                - type: 'null'
+    ServiceSettingChoiceOption:
+      type: object
+      description: One value of a `choice` setting.
+      required:
+        - value
+        - label
+      properties:
+        value:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._-]*$
+          description: The value to send and store.
+          examples:
+            - dns_cf
+        label:
+          description: |
+            The name the service publishes for the value, on one line and at most 64 characters, `null`
+            when it publishes none. Not translated.
+          oneOf:
+            - type: string
+            - type: 'null'
+          examples:
+            - CloudFlare
+      additionalProperties: false
+    ServiceSettingChoice:
+      description: |
+        A setting of the type `choice`: one of the listed values. The service lists them itself or
+        publishes the list they come from (for `acme`, the DNS APIs of acme.sh).
+      allOf:
+        - $ref: '#/components/schemas/ServiceSettingCommon'
+        - type: object
+          required:
+            - type
+            - value
+            - choices
+          properties:
+            type:
+              const: choice
+            value:
+              description: |
+                The chosen value, `null` when no value is known. A value from `mailcow.conf` need not be
+                among `choices`.
+              oneOf:
+                - type: string
+                - type: 'null'
+            choices:
+              type: array
+              description: |
+                The values a change may set, in the order to offer them. The order is meaningful and
+                is the one of the classic page: as the service lists them, or, for values that come from
+                a published list with names (for `acme`, the DNS APIs), by name with the entry the
+                classic page puts first on top. Clients keep the order and need to know no value by
+                name. Empty when nothing lists the values; the setting can then only be reset.
+              items:
+                $ref: '#/components/schemas/ServiceSettingChoiceOption'
+    ServiceSettingSecret:
+      description: |
+        A setting of the type `secret`. The value is write-only: it is never returned, whatever its
+        source.
+      allOf:
+        - $ref: '#/components/schemas/ServiceSettingCommon'
+        - type: object
+          required:
+            - type
+            - isSet
+          not:
+            type: object
+            required:
+              - value
+            properties:
+              value: {}
+          properties:
+            type:
+              const: secret
+            isSet:
+              type: boolean
+              description: |
+                Whether a non-empty value is set: the stored one when one is stored, else the one the
+                running service reports. `false` when neither is known.
+    ServiceSettingPem:
+      description: 'A setting of the type `pem`: one to ten certificates in PEM form and nothing else, never a key.'
+      allOf:
+        - $ref: '#/components/schemas/ServiceSettingCommon'
+        - type: object
+          required:
+            - type
+            - value
+          properties:
+            type:
+              const: pem
+            value:
+              description: The certificates, separated by line feeds, an empty string when it is set to nothing, `null` when no value is known.
+              oneOf:
+                - type: string
+                - type: 'null'
+    ServiceCredentialField:
+      type: object
+      description: One field of access data.
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+          description: Name of the field, sent as the `name` of a credential.
+          examples:
+            - CF_Token
+        type:
+          type: string
+          description: |
+            What the field takes, and how to show its input. Stored values are never shown, whatever
+            the type.
+            - `text`: names, IDs, hosts and regions: letters, digits and `. _ ~ : + = @ , -`, not
+              starting with a punctuation mark other than `_`.
+            - `secret`: any value a credential may have; hide the input.
+            - `url`: an absolute `https` URL.
+            A field of a type this API does not know is listed as `secret`.
+          enum:
+            - text
+            - secret
+            - url
+      additionalProperties: false
+    ServiceCredentialFieldSet:
+      type: object
+      description: The fields of the access data for one value of the selecting setting.
+      required:
+        - selection
+        - fields
+      properties:
+        selection:
+          type: string
+          description: The value of the selecting setting.
+          examples:
+            - dns_cf
+        fields:
+          type: array
+          description: The fields, in the order the service publishes them.
+          items:
+            $ref: '#/components/schemas/ServiceCredentialField'
+      additionalProperties: false
+    ServiceSettingCredentials:
+      description: |
+        A setting of the type `credentials`: access data as named values (stored as `KEY=value` lines).
+        All values are write-only: none is ever returned, only the names of those stored through an
+        interface.
+      allOf:
+        - $ref: '#/components/schemas/ServiceSettingCommon'
+        - type: object
+          required:
+            - type
+            - isSet
+            - names
+            - selectedBy
+            - fieldSets
+          not:
+            type: object
+            required:
+              - value
+            properties:
+              value: {}
+          properties:
+            type:
+              const: credentials
+            isSet:
+              type: boolean
+              description: |
+                Whether access data is set: the stored one when one is stored, else what the running
+                service reports. `false` when neither is known.
+            names:
+              type: array
+              description: The names stored through an interface, in stored order. Empty when nothing is stored.
+              items:
+                type: string
+              examples:
+                - - CF_Token
+                  - CF_Zone_ID
+            selectedBy:
+              description: |
+                Name of the setting of this service whose value selects which fields the access data
+                takes (for `acme`: `ACME_DNS_PROVIDER`), `null` when nothing selects them.
+              oneOf:
+                - type: string
+                - type: 'null'
+              examples:
+                - ACME_DNS_PROVIDER
+            fieldSets:
+              description: |
+                The fields per value of the selecting setting, as the service publishes them. A change
+                may only send names of the set that the selecting setting names. `null` when nothing
+                limits the names. A value of the selecting setting without a set takes no access data
+                here.
+              oneOf:
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/ServiceCredentialFieldSet'
+                - type: 'null'
+    ServiceSetting:
+      description: |
+        One setting of a service. `type` is one of mailcow's nine setting types and decides the form of
+        `value`, the members that describe the input, and the rules of a change (`ServiceSettingsPatch`).
+        A client can build its form from this description alone: a switch for `bool`, a list of names
+        for `hosts`, single-line inputs for `url`, `email` and `text`, a selection from `choices` for
+        `choice`, a write-only input for `secret`, a multi-line input for `pem`, and for `credentials`
+        one write-only input per field of the entry that the selecting setting names (`fieldSets`).
+      oneOf:
+        - $ref: '#/components/schemas/ServiceSettingBool'
+        - $ref: '#/components/schemas/ServiceSettingHosts'
+        - $ref: '#/components/schemas/ServiceSettingUrl'
+        - $ref: '#/components/schemas/ServiceSettingEmail'
+        - $ref: '#/components/schemas/ServiceSettingText'
+        - $ref: '#/components/schemas/ServiceSettingChoice'
+        - $ref: '#/components/schemas/ServiceSettingSecret'
+        - $ref: '#/components/schemas/ServiceSettingPem'
+        - $ref: '#/components/schemas/ServiceSettingCredentials'
+      discriminator:
+        propertyName: type
+        mapping:
+          bool: '#/components/schemas/ServiceSettingBool'
+          hosts: '#/components/schemas/ServiceSettingHosts'
+          url: '#/components/schemas/ServiceSettingUrl'
+          email: '#/components/schemas/ServiceSettingEmail'
+          text: '#/components/schemas/ServiceSettingText'
+          choice: '#/components/schemas/ServiceSettingChoice'
+          secret: '#/components/schemas/ServiceSettingSecret'
+          pem: '#/components/schemas/ServiceSettingPem'
+          credentials: '#/components/schemas/ServiceSettingCredentials'
+    ServiceSettings:
+      type: object
+      description: |
+        The settings of one service. `mailcow.conf` is the base: a value stored through an interface
+        (table `service_settings`) overrides it until it is reset. The version tag covers the stored
+        values only, never what the service reports. The legacy interface and `/api/v1` edit the same
+        values.
+      required:
+        - service
+        - containerName
+        - reachable
+        - settings
+        - etag
+      properties:
+        service:
+          type: string
+          description: Name of the service.
+          examples:
+            - acme
+        containerName:
+          type: string
+          description: Compose service name of its container.
+          examples:
+            - acme-mailcow
+        reachable:
+          type: boolean
+          description: |
+            Whether the service's process manager answered. `false` when its container is not running
+            or the installation's container service does not offer the process manager yet. Values can
+            be stored all the same; they apply when the service starts or reloads next. While `false`,
+            `applied` is `null` for every setting, and a setting without a stored value has neither a
+            value nor a source.
+        settings:
+          type: array
+          description: Every setting of a known type, in the order the service publishes them.
+          items:
+            $ref: '#/components/schemas/ServiceSetting'
+        etag:
+          type: string
+          description: Version tag of the stored values, equal to the `ETag` header.
+      additionalProperties: false
+    ServiceCredentialInput:
+      type: object
+      description: One named value of access data in a change.
+      required:
+        - name
+        - value
+      properties:
+        name:
+          type: string
+          maxLength: 64
+          description: Name of the field (`[A-Za-z_][A-Za-z0-9_]{0,63}`).
+          examples:
+            - CF_Token
+        value:
+          type: string
+          maxLength: 1024
+          description: |
+            The value, without whitespace, control characters, single quotes and backslashes. Never
+            returned and never logged.
+      additionalProperties: false
+    ServiceSettingsPatch:
+      type: object
+      description: |
+        JSON Merge Patch of the values stored for a service. `values` maps the name of a setting to its
+        new value, in the JSON form of the setting's type, or to `null`, which removes the stored value
+        so that `mailcow.conf` applies again. Lists replace the stored list. All entries are stored
+        together or not at all; every bad entry is named in `errors` under `values.<NAME>`.
+
+        A name the service does not publish, or whose type this API does not know, is refused
+        (`unknownField`). Names of another form than a setting's (upper-case letters, digits and `_`,
+        at most 64 characters) are refused together on `values` (`invalidFormat`,
+        `format: settingName`) and are not repeated in the answer. A value of the wrong JSON type is
+        refused (`invalidType`, `expected`). The rules per type are mailcow's own (`Types.php`);
+        surrounding whitespace of a string is ignored:
+
+        - `bool`: a boolean. Stored as `y` or `n`.
+        - `hosts`: a list of names, one name per entry, each a host name, a wildcard name
+          (`*.example.org`) or `name.*`, at most 253 characters (`invalidFormat`,
+          `format: serviceHostName`, on the entry; an entry that is not a string is `invalidType`). Names are
+          stored in lower case, joined with commas, together at most 2,048 characters (`tooLong`). An
+          empty list stores an empty value.
+        - `url`: an absolute `https` URL without whitespace, quotes, backslashes, `.` and `..` path
+          segments and `%2e`, at most 2,048 characters, or an empty string (`invalidFormat`,
+          `format: httpsUrl`).
+        - `email`: an address of letters, digits and `. _ % + -` before the `@` and letters, digits,
+          `.` and `-` after it (`invalidFormat`, `format: email`). It cannot be emptied, only reset.
+        - `text`: up to 256 letters, digits and `. _ ~ : + / = -`, or an empty string (`invalidFormat`,
+          `format: serviceText`).
+        - `choice`: one of the setting's `choices`, compared without regard to letter case and stored
+          as listed (`notInList`, `allowed`).
+        - `secret`: 8 to 512 letters, digits and `_ + / = -`, or an empty string, which stores "not set"
+          (`invalidFormat`, `format: serviceSecret`).
+        - `pem`: one to ten certificates in PEM form that parse as X.509 certificates, and nothing
+          else, at most 65,535 characters, or an empty string (`invalidFormat`,
+          `format: pemCertificates`).
+        - `credentials`: a list of at most 50 named values (`tooMany`), which replaces every stored
+          name; an empty list stores "not set". Each entry is an object with `name` and `value`
+          (`invalidType` on an entry of another kind, `required` on a missing member, `unknownField` on
+          an entry with another member, which is not named). Every entry is checked on its own, so a
+          value never starts a second name. A name is `[A-Za-z_][A-Za-z0-9_]{0,63}` (`invalidFormat`,
+          `format: credentialName`) and appears once (`duplicate`). A value has at most 1,024 characters
+          and no whitespace, control character, single quote or backslash (`invalidFormat`,
+          `format: credentialValue`). When the setting has `fieldSets`, a name must be a field of the
+          set that the selecting setting names (`notInList`, `allowed`: the field names), a `url` field
+          takes an empty value or an `https` URL (`invalidFormat`, `format: httpsUrl`) and a `text`
+          field letters, digits and `. _ ~ : + = @ , -` (`invalidFormat`, `format: credentialText`).
+          The selecting value is the one in this request, else the stored one, else the one the running
+          service reports; while none is known the names are not limited, as in legacy. A selecting
+          value whose entry lists no fields takes no access data (`notInList` with an empty `allowed`).
+          Access data cannot be sent in a request that resets the selecting setting (`conflictsWith`,
+          `field`).
+
+        Other strings longer than 2,048 characters are refused with `tooLong`, and control characters
+        with `invalidFormat` (`format: singleLine`). No violation ever carries a sent value.
+      required:
+        - values
+      additionalProperties: false
+      properties:
+        values:
+          type: object
+          minProperties: 1
+          maxProperties: 256
+          description: Name of a setting → its new value, or `null` to return it to `mailcow.conf`.
+          additionalProperties:
+            anyOf:
+              - type: boolean
+              - type: string
+                maxLength: 65535
+              - type: array
+                maxItems: 1024
+                items:
+                  type: string
+              - type: array
+                maxItems: 50
+                items:
+                  $ref: '#/components/schemas/ServiceCredentialInput'
+              - type: 'null'
+          examples:
+            - ADDITIONAL_SAN:
+                - smtp.example.org
+                - imap.*
+              ACME_KEY_TYPE: ecdsa
+              ACME_DNS_CHALLENGE: true
+              ACME_DNS_PROVIDER: dns_cf
+              ACME_DNS_CREDENTIALS:
+                - name: CF_Token
+                  value: example-token-value
+              DIRECTORY_URL: null
+    ServiceJob:
+      type: object
+      description: |
+        One job of a service, run by its process manager: at start, after a change of the settings, when
+        asked to run now, and again after a delay that depends on how the last run ended.
+      required:
+        - name
+        - state
+        - runs
+        - lastStartedAt
+        - lastEndedAt
+        - lastExitCode
+        - nextRunAt
+      properties:
+        name:
+          type: string
+          description: Name of the job.
+          examples:
+            - acme
+        state:
+          type: string
+          description: |
+            `running`: it runs now. `waiting`: its next run is scheduled (`nextRunAt`). `idle`: no run is
+            scheduled; it runs when asked or when the settings change.
+          enum:
+            - running
+            - waiting
+            - idle
+        runs:
+          type: integer
+          minimum: 0
+          description: Number of runs since the process manager started.
+        lastStartedAt:
+          description: When the last run started, `null` before the first run.
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        lastEndedAt:
+          description: When the last finished run ended, `null` before the first run ended.
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        lastExitCode:
+          description: |
+            Exit code of the last finished run, `null` before the first run ended. For the job `acme`:
+            `0` the certificates were checked and are in place, `3` no name points to this server,
+            `4` nothing to do (certificates are skipped), every other code a failure that the ACME log
+            explains (`GET /logs/acme`).
+          oneOf:
+            - type: integer
+            - type: 'null'
+        nextRunAt:
+          description: When the next run is due, `null` while running and when no run is scheduled.
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+      additionalProperties: false
+    AcmeCertificate:
+      type: object
+      description: A certificate of a certificate folder.
+      required:
+        - keyType
+        - notAfter
+        - renewAt
+        - issuer
+        - acmeServerUrl
+      properties:
+        keyType:
+          type: string
+          description: Type of its key.
+          enum:
+            - rsa
+            - ecdsa
+        notAfter:
+          description: End of its validity.
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        renewAt:
+          description: |
+            From when the service renews it: a third of its lifetime before the end, at most 30 days
+            before.
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        issuer:
+          description: Distinguished name of its issuer.
+          oneOf:
+            - type: string
+            - type: 'null'
+          examples:
+            - C=US, O=Let's Encrypt, CN=E7
+        acmeServerUrl:
+          description: |
+            Directory of the authority it was requested from, `null` when that was not recorded. When
+            it differs from the status's `acmeServerUrl`, the certificate comes from another authority
+            and is replaced at the next check.
+          oneOf:
+            - type: string
+            - type: 'null'
+      additionalProperties: false
+    AcmeCertificateFolder:
+      type: object
+      description: |
+        One certificate folder of the ACME service: the server certificate, or with `ENABLE_SSL_SNI` the
+        certificate of one mail domain.
+      required:
+        - name
+        - domains
+        - server
+        - certificates
+      properties:
+        name:
+          type: string
+          description: Name of the folder, which is the first name of its certificate.
+          examples:
+            - mail.example.org
+        domains:
+          type: array
+          description: The names the certificate was requested for.
+          items:
+            type: string
+          examples:
+            - - mail.example.org
+              - autodiscover.example.org
+              - autoconfig.example.org
+        server:
+          type: boolean
+          description: Whether this is the certificate the server's services present.
+        certificates:
+          type: array
+          description: The certificates of the folder; today at most one. Empty when it cannot be read.
+          items:
+            $ref: '#/components/schemas/AcmeCertificate'
+      additionalProperties: false
+    AcmeTlsaStatus:
+      type: object
+      description: |
+        TLSA data of the server certificate, for DANE. The service keeps one key of each type, so that
+        the record of the other key can be published before the key type is switched. Clients warn
+        before a switch to a key type whose record is not among `records` while records are published:
+        senders that verify DANE would stop delivering.
+      required:
+        - host
+        - records
+        - keys
+      properties:
+        host:
+          type: string
+          description: The host name whose records were read (`_25._tcp.<host>`).
+          examples:
+            - mail.example.org
+        records:
+          type: array
+          description: |
+            The TLSA records published now, as the service's resolver answers, each as
+            `<usage> <selector> <matching type> <data>` with the data in lower-case hexadecimal digits.
+            Empty when none is published or the lookup failed.
+          items:
+            type: string
+          examples:
+            - - 3 1 1 0d6fce3320315023ff499a3f3de1362d9a1f4c2d9a5a2a1d1f2cbb8d9e5b3a41
+        keys:
+          type: object
+          description: The record (`3 1 1 <SHA-256 of the public key>`) of each key of the server certificate.
+          required:
+            - rsa
+            - ecdsa
+          properties:
+            rsa:
+              description: Record of the RSA key, `null` when there is no such key.
+              oneOf:
+                - type: string
+                - type: 'null'
+            ecdsa:
+              description: Record of the ECDSA key, `null` when there is no such key.
+              oneOf:
+                - type: string
+                - type: 'null'
+          additionalProperties: false
+      additionalProperties: false
+    AcmeCaCertificate:
+      type: object
+      description: A CA certificate the ACME service trusts for an ACME service of one's own.
+      required:
+        - subject
+        - notAfter
+        - source
+      properties:
+        subject:
+          description: Distinguished name of its subject.
+          oneOf:
+            - type: string
+            - type: 'null'
+          examples:
+            - O=Example, CN=Example Root CA
+        notAfter:
+          description: End of its validity.
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        source:
+          type: string
+          description: '`interface`: the setting `ACME_CA_CERT`. `file`: `data/conf/acme/ca.pem`.'
+          enum:
+            - interface
+            - file
+      additionalProperties: false
+    AcmeStatus:
+      type: object
+      description: |
+        What the ACME service reports about its certificates (its status command, read on every
+        request): the certificate folders, the host name, the authority in use, the key type, the TLSA
+        data for DANE, the CA certificates in use and the names of the DNS access data.
+      required:
+        - hostname
+        - skipLetsEncrypt
+        - acmeServerUrl
+        - keyType
+        - certificates
+        - tlsa
+        - caCertificates
+        - dnsCredentials
+      properties:
+        hostname:
+          type: string
+          description: The server's host name (`MAILCOW_HOSTNAME`), always the first name of the server certificate.
+          examples:
+            - mail.example.org
+        skipLetsEncrypt:
+          type: boolean
+          description: |
+            `true` when `SKIP_LETS_ENCRYPT=y` is set in `mailcow.conf`: the service requests no
+            certificates, whatever the settings say.
+        acmeServerUrl:
+          type: string
+          description: |
+            Directory of the certificate authority in use: Let's Encrypt's staging directory with
+            `LE_STAGING`, else `DIRECTORY_URL`, else Let's Encrypt.
+          examples:
+            - https://acme-v02.api.letsencrypt.org/directory
+        keyType:
+          type: string
+          description: |
+            The key type of new certificates: `ACME_KEY_TYPE` when set, else the type of the current
+            server certificate. Clients show it while the setting `ACME_KEY_TYPE` has no value.
+          enum:
+            - rsa
+            - ecdsa
+        certificates:
+          type: array
+          description: One entry per certificate folder that holds a certificate, by folder name.
+          items:
+            $ref: '#/components/schemas/AcmeCertificateFolder'
+        tlsa:
+          $ref: '#/components/schemas/AcmeTlsaStatus'
+        caCertificates:
+          type: array
+          description: |
+            The CA certificates the service trusts for an ACME service of one's own: those of the
+            setting `ACME_CA_CERT`, else those of `data/conf/acme/ca.pem`.
+          items:
+            $ref: '#/components/schemas/AcmeCaCertificate'
+        dnsCredentials:
+          type: object
+          description: |
+            Names of the DNS access data the service has, never a value. Access data from the interface
+            wins: the file is not read while the interface holds any.
+          required:
+            - file
+            - interface
+          properties:
+            file:
+              type: array
+              description: Names set in `data/conf/acme/dns-01.conf`.
+              items:
+                type: string
+            interface:
+              type: array
+              description: Names the running service uses from the setting `ACME_DNS_CREDENTIALS`.
+              items:
+                type: string
+          additionalProperties: false
+      additionalProperties: false
+    ServiceStatus:
+      type: object
+      description: |
+        What the process manager of a service (`mailcow-pm`, the first process of its container) reports
+        when asked, with the service's own status. It carries no version tag, no secret and no value of
+        a setting. Asked on every request; nothing is cached.
+      required:
+        - service
+        - containerName
+        - reachable
+        - collectedAt
+        - startedAt
+        - ready
+        - settingsLoadedAt
+        - settingsError
+        - jobs
+        - statusError
+        - acme
+      properties:
+        service:
+          type: string
+          description: Name of the service.
+          examples:
+            - acme
+        containerName:
+          type: string
+          description: Compose service name of its container.
+          examples:
+            - acme-mailcow
+        reachable:
+          type: boolean
+          description: |
+            Whether the process manager answered. While `false`, every member below is `null` and
+            `jobs` is empty.
+        collectedAt:
+          type: string
+          format: date-time
+          description: When this API asked the service, in UTC.
+        startedAt:
+          description: When the process manager started, which is when the container started.
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        ready:
+          description: Whether the service loaded its settings at least once; its jobs run only then.
+          oneOf:
+            - type: boolean
+            - type: 'null'
+        settingsLoadedAt:
+          description: When the service last read its settings, `null` when it never did.
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        settingsError:
+          description: |
+            Why the service could not read its settings, or which stored values it ignores because they
+            have another form than their type allows (it names the settings, never a value). `null`
+            when there is nothing to report. English, from the service.
+          oneOf:
+            - type: string
+            - type: 'null'
+        jobs:
+          type: array
+          description: The jobs of the service, by name.
+          items:
+            $ref: '#/components/schemas/ServiceJob'
+        statusError:
+          description: |
+            Why the service's own status is missing although the process manager answered: the
+            service's message, for example `timeout` when its status command took too long, or this
+            API's remark that the status has a form it does not know. `null` otherwise. English.
+          oneOf:
+            - type: string
+            - type: 'null'
+        acme:
+          description: |
+            The status of the ACME service. Present for the service `acme` when it reported one, `null`
+            for every other service and whenever the status is missing.
+          oneOf:
+            - $ref: '#/components/schemas/AcmeStatus'
+            - type: 'null'
+      additionalProperties: false
+    ServiceJobRun:
+      type: object
+      description: An accepted request to run the jobs of a service now.
+      required:
+        - service
+        - acceptedAt
+      properties:
+        service:
+          type: string
+          description: Name of the service.
+          examples:
+            - acme
+        acceptedAt:
+          type: string
+          format: date-time
+          description: When the service's process manager accepted the request.
+      additionalProperties: false
+    ServiceContainerProblem:
+      description: |
+        Problem of type `/api/v2/problems/service-container-unreachable` (status `409`): the process
+        manager of a service did not answer. `service` names the service and `container` its container.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required:
+            - service
+            - container
+          properties:
+            service:
+              type: string
+              description: Name of the service.
+              examples:
+                - acme
+            container:
+              type: string
+              description: Compose service name of its container.
+              examples:
+                - acme-mailcow
+    ServiceOutcomeUnknownProblem:
+      description: |
+        Problem of type `/api/v2/problems/outcome-unknown` (status `504`) of feature 015: mailcow's
+        container service did not answer within its timeout (`DOCKER_TIMEOUT`, 60 seconds), so the jobs
+        of the service may or may not have been started. Read the status of the service. Extends the
+        shared `OutcomeUnknownProblem` with the step name.
+      allOf:
+        - $ref: '#/components/schemas/OutcomeUnknownProblem'
+        - type: object
+          required:
+            - step
+          properties:
+            step:
+              type: string
+              description: The action whose outcome is unknown.
+              enum:
+                - jobRun
+    AcmeCertificateAuthority:
+      type: object
+      description: |
+        A certificate authority mailcow ships for the ACME service (one file of its `AcmeProviders`
+        directory). Choosing it means storing its directory as the setting `DIRECTORY_URL`, or an empty
+        `DIRECTORY_URL` for the default authority, and `LE_STAGING` off.
+      required:
+        - id
+        - name
+        - directoryUrl
+        - externalAccountBinding
+        - test
+        - websiteUrl
+        - isDefault
+      properties:
+        id:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{0,63}$
+          description: Identifier, the name of its file. Never `custom`.
+          examples:
+            - letsencrypt
+        name:
+          type: string
+          maxLength: 64
+          description: Name to show. Not translated.
+          examples:
+            - Let's Encrypt
+        directoryUrl:
+          type: string
+          format: uri
+          description: The `https` URL of its ACME directory.
+          examples:
+            - https://acme-v02.api.letsencrypt.org/directory
+        externalAccountBinding:
+          type: string
+          description: |
+            Whether the authority takes the key ID and HMAC key of external account binding
+            (`ACME_EAB_KID`, `ACME_EAB_HMAC_KEY`): `none` (do not ask), `optional` or `required`.
+          enum:
+            - none
+            - optional
+            - required
+        test:
+          type: boolean
+          description: Whether it issues test certificates that clients do not trust; warn about it.
+        websiteUrl:
+          description: An `https` link for the authority, for example where to get the binding keys.
+          oneOf:
+            - type: string
+              format: uri
+            - type: 'null'
+          examples:
+            - https://letsencrypt.org
+        isDefault:
+          type: boolean
+          description: |
+            `true` for the authority the service uses while `DIRECTORY_URL` is empty (`letsencrypt`).
+            Offer it first.
+      additionalProperties: false
     Preset:
       type: object
       description: |
@@ -42153,6 +43493,181 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    SettingsServiceListResponse:
+      description: The services that publish settings.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+              - meta
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SettingsService'
+              meta:
+                $ref: '#/components/schemas/ListMeta'
+    ServiceSettingsNotSupported:
+      description: |
+        This installation does not offer service settings (type `about:blank`, see `detail`): they need
+        mailcow 2026-12, which brings the table `service_settings`. Nothing was read or changed.
+        `GET /capabilities/settings` reports it beforehand (`serviceSettings: false`); clients hide the
+        function then.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            notSupported:
+              value:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: Service settings require mailcow 2026-12.
+                requestId: 4bf92f3577b34da6a3ce929d0e0e4736
+    ServiceSettingsResponse:
+      description: The settings of the service.
+      headers:
+        ETag:
+          description: |
+            Version tag (strong ETag) of the values stored for the service, equal to `data.etag`. It does
+            not change with what the service reports. Send it in `If-Match` when changing the settings.
+          required: true
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: '#/components/schemas/ServiceSettings'
+    ServiceSettingsUpdatedResponse:
+      description: |
+        The values were stored. `data` is the representation read afterwards; `meta.reloaded` says
+        whether the service took the change over.
+      headers:
+        ETag:
+          description: Version tag (strong ETag) of the values stored for the service, equal to `data.etag`.
+          required: true
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+              - meta
+            properties:
+              data:
+                $ref: '#/components/schemas/ServiceSettings'
+              meta:
+                type: object
+                required:
+                  - reloaded
+                properties:
+                  reloaded:
+                    type: boolean
+                    description: |
+                      `true` when the service's process manager confirmed that it read its settings
+                      again. `false` when it did not answer: the values are stored and apply when the
+                      service starts or reloads next.
+                additionalProperties: false
+    ServiceStatusResponse:
+      description: The status of the service and its jobs.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: '#/components/schemas/ServiceStatus'
+    ServiceJobRunResponse:
+      description: The service's process manager accepted the request to run its jobs now.
+      headers:
+        Audit-Recorded:
+          description: |
+            Sent with the value `false` only when the request was carried out but its audit record could
+            not be written (the failure is in the service log). Absent otherwise.
+          required: false
+          schema:
+            type: string
+            enum:
+              - 'false'
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: '#/components/schemas/ServiceJobRun'
+    ServiceJobRunConflict:
+      description: |
+        The jobs were not started. Possible types:
+        - `/api/v2/problems/service-container-unreachable`: the service's process manager did not answer
+          (extensions `service` and `container`). Its container is not running, or the installation's
+          container service does not offer the process manager yet.
+        - `about:blank`: this installation does not offer service settings; they need mailcow 2026-12
+          (see `detail`).
+      content:
+        application/problem+json:
+          schema:
+            anyOf:
+              - $ref: '#/components/schemas/ServiceContainerProblem'
+              - $ref: '#/components/schemas/Problem'
+          examples:
+            unreachable:
+              value:
+                type: /api/v2/problems/service-container-unreachable
+                title: Service container unreachable
+                status: 409
+                detail: The process manager of acme did not answer. Nothing was started.
+                requestId: 4bf92f3577b34da6a3ce929d0e0e4736
+                service: acme
+                container: acme-mailcow
+    ServiceOutcomeUnknown:
+      description: |
+        mailcow's container service did not answer within its timeout (60 seconds by default,
+        `DOCKER_TIMEOUT`) (type `/api/v2/problems/outcome-unknown`, extension `step: jobRun`). The jobs
+        may or may not have been started: read the status of the service. The audit record says the
+        same.
+      headers:
+        Audit-Recorded:
+          description: Sent with the value `false` only when the audit record could not be written.
+          required: false
+          schema:
+            type: string
+            enum:
+              - 'false'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ServiceOutcomeUnknownProblem'
+    AcmeCertificateAuthorityListResponse:
+      description: The certificate authorities of the ACME page.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+              - meta
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AcmeCertificateAuthority'
+              meta:
+                $ref: '#/components/schemas/ListMeta'
     PresetListResponse:
       description: Presets of the requested kind.
       content:
@@ -44111,6 +45626,37 @@ components:
         enum:
           - prefilter
           - postfilter
+    SettingsServiceSort:
+      name: sort
+      in: query
+      required: false
+      description: Sort field. Default `name` with `order=asc`.
+      schema:
+        type: string
+        enum:
+          - name
+        default: name
+    ServiceName:
+      name: service
+      in: path
+      required: true
+      description: |
+        Name of a service that publishes settings, for example `acme`. Its container is
+        `<service>-mailcow`.
+      schema:
+        type: string
+        pattern: ^[a-z0-9][a-z0-9-]{0,31}$
+    AcmeCertificateAuthoritySort:
+      name: sort
+      in: query
+      required: false
+      description: Sort field. Default `name` with `order=asc`, compared without regard to letter case.
+      schema:
+        type: string
+        enum:
+          - name
+          - id
+        default: name
     PresetKind:
       name: presetKind
       in: path

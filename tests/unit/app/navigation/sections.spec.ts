@@ -166,6 +166,41 @@ describe('requested application navigation', () => {
     expect(activeSection('/system/rspamd-web-interface', identity('mailboxUser'))).toBeUndefined()
   })
 
+  it('offers Services with ACME to administrators only where the installation has it', () => {
+    const offered = { serviceSettings: true }
+    const who = identity('admin')
+    // mailcow 2026-11, or the capability not read yet: nothing of it is visible.
+    expect(activeSection('/system/services/acme', who)).toBeUndefined()
+    expect(activeSection('/system/services/acme', who, { serviceSettings: false })).toBeUndefined()
+    const configuration = sidebarSections(who, '', offered).find(
+      (group) => group.id === 'configuration',
+    )
+    // Legacy order: Access, Options, Services, Routing, System mails, Global filter maps.
+    expect(configuration?.items.map((item) => item.id)).toEqual([
+      'access',
+      'options',
+      'services',
+      'systemRouting',
+      'systemMails',
+      'globalFilterMaps',
+    ])
+    const section = activeSection('/system/services/acme', who, offered)
+    expect(section).toMatchObject({ id: 'services', to: '/system/services/acme', current: true })
+    expect(section?.labelKey).toEqual({ legacy: 'admin.services' })
+    expect(section?.tabs).toEqual([
+      {
+        id: 'acme',
+        labelKey: { legacy: 'acme.title' },
+        to: '/system/services/acme',
+        disabled: false,
+        current: true,
+      },
+    ])
+    for (const role of ['domainAdmin', 'mailboxUser'] as const) {
+      expect(activeSection('/system/services/acme', identity(role), offered)).toBeUndefined()
+    }
+  })
+
   it('preserves direct access to settings removed from the sidebar', () => {
     expect(canAccess('account', identity('mailboxUser'))).toBe(true)
     expect(canAccess('passkeys', identity('domainAdmin'))).toBe(true)

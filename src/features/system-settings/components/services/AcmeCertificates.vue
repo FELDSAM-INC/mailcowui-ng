@@ -115,7 +115,7 @@ function toggle(name: string) {
               <th
                 v-show="listing.table.visible('certificate')"
                 scope="row"
-                class="text-start font-medium break-words"
+                class="min-w-48 text-start font-medium break-words"
               >
                 {{ row.name }}
               </th>

@@ -65,7 +65,7 @@ async function fetchFile(code: string): Promise<LegacyTree | null> {
   }
 }
 
-/** Canonical keys win; an older key supplies only a missing 2026-11 key. */
+/** Canonical keys win; an older key supplies only a current key that the file lacks. */
 function normalizeLegacyKeys(tree: LegacyTree): LegacyTree {
   const normalized = { ...tree }
   for (const [key, aliases] of Object.entries(LEGACY_KEY_ALIASES)) {

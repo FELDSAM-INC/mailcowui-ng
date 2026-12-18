@@ -87,9 +87,10 @@ the key checks). Features only use legacy keys and add the few new strings they 
     "FeldHost™ Mailhosting" where upstream says "mailcow";
   - any customisation by the operator;
   - the texts of the installed mailcow version, without an app release.
-- **Bundled snapshot.** A snapshot of upstream `en-gb` at `2026-11` is bundled. It is
-  used to type-check the legacy keys the app uses, and as the fallback when `/lang/` cannot be
-  loaded.
+- **Bundled snapshot.** A snapshot of upstream `en-gb` at `2026-12a` is bundled
+  (`npm run i18n:snapshot`, `scripts/i18n/refresh-snapshot.mjs`). It is used to type-check the
+  legacy keys the app uses, as the fallback when `/lang/` cannot be loaded, and for a key that an
+  installation's files lack, such as a key of 2026-12 on mailcow 2026-11.
 - **Missing keys.** A key missing in the selected language falls back to `en-gb`, as the classic
   interface does (`data/web/inc/prerequisites.inc.php` merges the selected file over `en-gb`).
   Features never fill a gap with their own value: no hand-written value for a legacy key, in any
@@ -100,6 +101,19 @@ normalizes older installation language files before merging locales. The older
 free-text custom-parameter editor retains the pre-2026-11 upstream hint in
 `syncJobs.form.legacyCustomParamsHint`; the new upstream hint describes row-based
 parameters and does not apply to that compatibility editor.
+
+The 2026-12 snapshot has the keys of the rewritten DNS check (`diagnostics.state_*`,
+`diagnostics.group_*`, `diagnostics.tlsa_*`, `diagnostics.current`, `diagnostics.copy`,
+`diagnostics.download_zonefile`). The app supports mailcow 2026-11 and 2026-12 in one release:
+
+- On 2026-11 the installation's files lack these keys, so they come from the snapshot, in
+  English. Its own texts stay as they are, for example the longer `diagnostics.dns_records_24hours`.
+- 2026-12 removed `diagnostics.optional` in favour of `diagnostics.state_optional`, in en-gb and
+  de-de only. `legacy-key-aliases.ts` gives a file that has only the old key the new one with the
+  old text, so every file of 2026-11 and the other languages of 2026-12 keep their own text for
+  the optional state ("This record is optional.").
+- A key that a release removed is never used by its old name: `i18n:check` knows the snapshot's
+  keys only.
 
 ### No text change of any kind
 

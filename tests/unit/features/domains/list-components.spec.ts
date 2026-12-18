@@ -203,7 +203,7 @@ describe('DomainEntryDetails', () => {
     })
     const text = plain(wrapper.text())
     expect(text).toContain('Relay domain')
-    expect(text).toContain('Max. size of a mailbox')
+    expect(text).toContain('Max. mailbox size')
     expect(text).toContain('Yes')
     expect(text).toContain('helper, reseller')
     expect(text).toContain('Never')

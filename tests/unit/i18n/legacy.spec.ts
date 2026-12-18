@@ -136,6 +136,66 @@ describe('loadLegacy', () => {
     expect(lt('syncjobs.sync_jobs')).toBe('Current wording')
   })
 
+  it('shows the DNS check of 2026-12 on mailcow 2026-11, whose files lack its keys', async () => {
+    // 2026-11: `diagnostics.optional` and the long notice, none of the 2026-12 keys.
+    server.use(
+      http.get('*/lang/lang.en-gb.json', () =>
+        HttpResponse.json({
+          diagnostics: {
+            dns_records: 'DNS Records',
+            dns_records_24hours: 'Please note that changes made to DNS may take up to 24 hours.',
+            optional: 'This record is optional.',
+          },
+        }),
+      ),
+      http.get('*/lang/lang.cs-cz.json', () =>
+        HttpResponse.json({ diagnostics: { optional: 'Tento záznam je volitelný.' } }),
+      ),
+    )
+    await loadLegacy('cs-cz')
+    // The key 2026-12 removed keeps supplying the text where only it exists.
+    expect(lt('diagnostics.state_optional')).toBe('Tento záznam je volitelný.')
+    expect(ltEnglish('diagnostics.state_optional')).toBe('This record is optional.')
+    // The keys 2026-12 added come from the bundled snapshot, in English.
+    lt('diagnostics.state_ok')
+    await vi.waitFor(() => expect(lt('diagnostics.state_ok')).toBe('OK'))
+    expect(lt('diagnostics.group_delivery')).toBe('Mail delivery')
+    expect(lt('diagnostics.tlsa_dane_fails')).toBe('DANE fails, senders with DANE do not deliver.')
+    // The installation's own texts stay, the old key's value included.
+    expect(lt('diagnostics.dns_records_24hours')).toBe(
+      'Please note that changes made to DNS may take up to 24 hours.',
+    )
+    expect(lt('diagnostics.state_optional')).toBe('Tento záznam je volitelný.')
+  })
+
+  it('keeps a translation of `diagnostics.optional` in a language 2026-12 has not updated', async () => {
+    // 2026-12a: en-gb and de-de have `state_optional`; the other languages still have `optional`.
+    server.use(
+      http.get('*/lang/lang.en-gb.json', () =>
+        HttpResponse.json({ diagnostics: { state_optional: 'Optional', state_ok: 'OK' } }),
+      ),
+      http.get('*/lang/lang.cs-cz.json', () =>
+        HttpResponse.json({ diagnostics: { optional: 'Tento záznam je volitelný.' } }),
+      ),
+    )
+    await loadLegacy('cs-cz')
+    expect(lt('diagnostics.state_optional')).toBe('Tento záznam je volitelný.')
+    expect(ltEnglish('diagnostics.state_optional')).toBe('Optional')
+    expect(lt('diagnostics.state_ok')).toBe('OK')
+  })
+
+  it('prefers `diagnostics.state_optional` where a file has both keys', async () => {
+    server.use(
+      http.get('*/lang/lang.en-gb.json', () =>
+        HttpResponse.json({
+          diagnostics: { optional: 'This record is optional.', state_optional: 'Optional' },
+        }),
+      ),
+    )
+    await loadLegacy('en-gb')
+    expect(lt('diagnostics.state_optional')).toBe('Optional')
+  })
+
   it('formats placeholders', async () => {
     await loadLegacy('en-gb')
     expect(lt('login.delayed', 30)).toBe('Login was delayed by 30 seconds.')

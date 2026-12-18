@@ -21,7 +21,7 @@ defineProps<{ check: DnsCheck }>()
         data-check-optional
         class="text-sm text-gray-700 dark:text-gray-300"
       >
-        {{ lt('diagnostics.optional') }}
+        {{ lt('diagnostics.state_optional') }}
       </span>
     </div>
     <DnsCheckFound :found="check.found" />

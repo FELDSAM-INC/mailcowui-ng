@@ -42,7 +42,7 @@ describe('DnsCheckCard', () => {
       },
     })
     expect(wrapper.get('[data-check-status]').text()).toContain('Not set (optional)')
-    expect(wrapper.text()).toContain('This record is optional.')
+    expect(wrapper.get('[data-check-optional]').text()).toBe('Optional')
     expect(wrapper.text()).toContain('Publish a DMARC policy for this name.')
     const link = wrapper.get('a[target="_blank"]')
     expect(link.attributes('href')).toBe('https://dmarc.org/overview/')

@@ -37,7 +37,7 @@ describe('DnsDiagnosticsPage', () => {
     const { wrapper } = await open()
     await vi.waitFor(() => expect(wrapper.find('[data-diagnostics-summary]').exists()).toBe(true))
     expect(wrapper.get('h1').text()).toBe('DNS Records')
-    expect(wrapper.text()).toContain('Please note that changes made to DNS may take up to 24 hours')
+    expect(wrapper.text()).toContain('DNS changes can take up to 24 hours to show here.')
     const headings = wrapper.findAll('h2').map((heading) => heading.text())
     expect(headings).toEqual(
       expect.arrayContaining([

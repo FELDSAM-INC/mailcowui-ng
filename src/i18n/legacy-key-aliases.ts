@@ -1,5 +1,10 @@
-// mailcow 2026-11 consolidated sync-job labels into `syncjobs`. Normalize older
-// installation files before merging languages, preserving operator wording and translations.
+// Keys that mailcow renamed between the releases the app supports. An installation's language
+// files are normalized before the languages are merged: a file that lacks the current key gets it
+// from the older one, so operator wording and translations are kept.
+// - 2026-11 consolidated the sync-job labels into `syncjobs`.
+// - 2026-12 replaced the DNS check's footnote `diagnostics.optional` by the state name
+//   `diagnostics.state_optional`. Its en-gb and de-de files have the new key; every other
+//   language of 2026-12, and every file of 2026-11, still has only the old one.
 import type { LegacyKey } from './legacy'
 
 export const LEGACY_KEY_ALIASES = {
@@ -54,4 +59,5 @@ export const LEGACY_KEY_ALIASES = {
     'user.syncjob_EXIT_AUTHENTICATION_FAILURE_USER1',
   ],
   'syncjobs.create': ['user.create_syncjob'],
+  'diagnostics.state_optional': ['diagnostics.optional'],
 } as const satisfies Partial<Record<LegacyKey, readonly string[]>>

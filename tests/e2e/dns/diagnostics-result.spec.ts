@@ -27,9 +27,7 @@ test.describe('DNS diagnostics result', () => {
   }) => {
     await mockApi.use('dns-diagnostics-all-statuses')
     await openResult(page)
-    await expect(
-      page.getByText('Please note that changes made to DNS may take up to 24 hours'),
-    ).toBeVisible()
+    await expect(page.getByText('DNS changes can take up to 24 hours to show here.')).toBeVisible()
     const mx = checkRow(page, 'mx')
     await expect(mx).toContainText('Mail exchanger')
     await expect(mx.locator('[data-check-status]')).toHaveText('Correct')
@@ -73,14 +71,14 @@ test.describe('DNS diagnostics result', () => {
     await openResult(page)
     const dmarc = checkRow(page, 'dmarc')
     await expect(dmarc.locator('[data-check-status]')).toHaveText('Not set (optional)')
-    await expect(dmarc).toContainText('This record is optional.')
+    await expect(dmarc.locator('[data-check-optional]')).toHaveText('Optional')
     await expect(dmarc).toContainText('Publish a DMARC policy for this name.')
     const learnMore = dmarc.getByRole('link', { name: /Learn more/ })
     await expect(learnMore).toHaveAttribute('target', '_blank')
     await expect(learnMore).toHaveAttribute('rel', 'noopener noreferrer')
     const spf = checkRow(page, 'spf')
     await expect(spf.locator('[data-check-status]')).toHaveText('Different value')
-    await expect(spf).toContainText('This record is optional.')
+    await expect(spf.locator('[data-check-optional]')).toHaveText('Optional')
     await expect(spf.locator('[data-check-status]')).toHaveAttribute('data-group', 'needsAttention')
     await expect(spf).toContainText(
       'does not authorise the server address 192.0.2.25 (result: fail)',

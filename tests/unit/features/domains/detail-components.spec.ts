@@ -24,7 +24,7 @@ describe('UsageSummary', () => {
       '7.3 GiB',
       'Message #',
       '12,345',
-      'Max. size of a mailbox',
+      'Max. mailbox size',
       '2 GiB',
     ]) {
       expect(text).toContain(value)

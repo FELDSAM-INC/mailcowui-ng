@@ -39,7 +39,8 @@ Upstream: tag `2026-12a`. The classic screens this feature follows:
 - [x] Language `ar-sa` in the app's locales and in the default language menu.
 - [x] Domain administrator form: the domain list is searchable. The form already used the shared
   domain picker, which the API searches; a test now pins it. No code changed.
-- [ ] Services → ACME page (administrators only; owned by another change of this feature).
+- [x] Services → ACME page (administrators only, offered on mailcow 2026-12): the form map, the
+  field rules, the decisions and the validation are in [acme-page.md](acme-page.md).
 
 ## Legacy form map: DNS check
 

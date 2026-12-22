@@ -115,6 +115,40 @@ test('the unit suite runs in four parts and coverage is checked on their joined 
   )
 })
 
+test('the package description is a label of each platform image and an annotation of the index', () => {
+  const description = workflow
+    .match(/\n {2}IMAGE_DESCRIPTION: >-\n((?: {4}\S.*\n)+)/)?.[1]
+    .trim()
+    .split(/\n\s+/)
+    .join(' ')
+  assert.ok(description, 'Missing IMAGE_DESCRIPTION')
+  // GitHub shows at most 512 characters of plain text; the text is also a quoted shell argument.
+  assert.ok(description.length <= 512)
+  assert.doesNotMatch(description, /[<>"'`$\\\n]/)
+  assert.match(description, /mailcow Modern UI/)
+
+  const label = 'org.opencontainers.image.description=${{ env.IMAGE_DESCRIPTION }}'
+  assert.ok(
+    job('image').includes(
+      `          labels: |\n            org.opencontainers.image.licenses=GPL-3.0-only\n            ${label}\n`,
+    ),
+  )
+
+  // GitHub reads the description of an image for several platforms from its index.
+  const publish = job('publish')
+  assert.ok(
+    publish.includes(
+      'docker buildx imagetools create \\\n            --annotation "index:org.opencontainers.image.description=$IMAGE_DESCRIPTION" \\\n',
+    ),
+  )
+  const checked = publish.indexOf(
+    '[[ -n "$IMAGE_DESCRIPTION" && "$description" == "$IMAGE_DESCRIPTION" ]]',
+  )
+  assert.ok(checked > publish.indexOf('imagetools create'))
+  assert.ok(checked < publish.indexOf('digest="$(skopeo inspect'))
+  assert.ok(checked < publish.indexOf('docker/login-action@'))
+})
+
 test('release tags never run the pipeline again', () => {
   assert.doesNotMatch(workflow.split('\njobs:\n')[0], /tags:/)
   assert.doesNotMatch(workflow, /refs\/tags|type=match/)

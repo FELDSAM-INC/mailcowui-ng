@@ -27,8 +27,9 @@ the visitor confirms. The secret leaves the address before the app starts and tr
 request bodies. `public/deployment.json` declares this with `quarantineNotificationLinks`,
 so the installation helper routes the links to the app only for images that have the page.
 
-This version requires mailcow 2026-11 with schema `02112026_1600`. Use the latest
-upstream patch release and update both addon images together.
+This version requires mailcow 2026-11 or 2026-12, with schema `02112026_1600` or
+`16122026_1435`; a later mailcow release that keeps one of these schemas is accepted as well.
+Use the latest upstream patch release and update both addon images together.
 [Compatibility and upgrade guidance](https://github.com/FELDSAM-INC/mailcow-modern-ui/blob/main/docs/compatibility.md).
 
 Start with the [constitution](.specify/memory/constitution.md) and
